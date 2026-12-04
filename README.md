@@ -6,9 +6,6 @@ Baixe o executável em [Releases](https://github.com/Willem525/magicalquest3gbar
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 
-
-Atualização focada em melhorias visuais no launcher e no suporte ao remapeamento de teclado e controle. As abas Requisitos, Launcher e Controles usam a mesma área, com navegação fixa no topo. Na aba **Controles**, clique na ação, pressione a tecla ou o botão desejado e clique em **Salvar**.
-
 ## Aviso de independência
 
 **A ROM e os demais arquivos necessários para rodar o jogo não estão incluídos. Você precisa fornecer sua própria cópia descriptografada da ROM, e o jogo é recompilado a partir dela no seu PC.** O launcher contém um recorte do sprite do Mickey usado como ícone.
