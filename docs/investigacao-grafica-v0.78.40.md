@@ -24,6 +24,18 @@ SDL3 incluída compilou os alvos principais, mas falhou na ligação de
 `mq3_boot_window_tests` porque a entrada `main()` não correspondia à assinatura
 esperada por `SDL_main.h`. A assinatura do teste foi corrigida no segundo commit.
 
+Os comandos de configuração e validação foram os seguintes. O `ctest.exe`
+usado veio da instalação do CMake no Visual Studio 2022 Build Tools.
+
+```powershell
+cmake -S . -B build-core-baseline -G "Visual Studio 17 2022" -A x64 -DMQ3_BUILD_SDL_WINDOW=OFF
+cmake --build build-core-baseline --config Release --parallel 8
+ctest --test-dir build-core-baseline -C Release --output-on-failure
+cmake -S . -B build-baseline -G "Visual Studio 17 2022" -A x64 -DMQ3_BUILD_SDL_WINDOW=ON -DMQ3_USE_BUNDLED_SDL3=ON
+cmake --build build-baseline --config Release --parallel 8
+ctest --test-dir build-baseline -C Release --output-on-failure
+```
+
 ## Teste diferencial sintético
 
 O teste `video_priority_differential` compara pixels produzidos pelo runtime
@@ -69,6 +81,11 @@ ligada, os intervalos foram de 169 a 212 µs na fonte-base e de 206 a 278 µs
 na fonte corrigida. O trabalho adicional de rasterizar a máscara é esperado.
 Esses números medem somente composição sintética, sem apresentação SDL ou
 execução do jogo. Não constituem uma comparação de FPS do jogo.
+
+O SHA-256 da DLL `mq3_boot_window.dll` compilada após a mudança é
+`9ED60010EC6679CF4F976B00475519B3922BFD178209AE8F09160999F0F93D9C`.
+O SHA-256 do executável do teste diferencial é
+`5C3C6972DE3BDB3C8F6CB11FC380A72044B58BCF5318F780E0887A6FE4B49DB0`.
 
 ## Próxima investigação
 
