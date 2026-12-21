@@ -13,3 +13,4 @@
 /launcher/*.ico
 /launcher/*.jpg
 /launcher/*.png
+!/launcher/language_flags.png

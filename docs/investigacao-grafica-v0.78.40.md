@@ -12,8 +12,9 @@ README ainda menciona versões 0.77.x e não foi usado para definir a versão.
 A importação começou do commit `10ebe7d99d7df0772d280a8e9c73c193f0a0ee7e`
 em uma branch separada. O commit `69c6e38` registra a fonte-base e o commit
 `3355a43` contém a mudança gráfica e os testes. Não foram importados ROM,
-BIOS, save, capturas do jogo, executáveis, imagens do launcher, imagens de
-exemplo da SDL3 ou resultados de compilação.
+BIOS, save, capturas do jogo, executáveis, imagens opcionais do launcher,
+imagens de exemplo da SDL3 ou resultados de compilação. A imagem de bandeiras
+usada pelo `go:embed` do launcher foi preservada.
 
 MSVC 19.44.35230, Windows SDK 10.0.26100, CMake 3.31.12 e o gerador Visual
 Studio 17 2022 foram usados no Windows x64. A configuração de núcleo, com
@@ -43,7 +44,9 @@ incluindo transparência do OBJ e precedência de WIN0.
 Na configuração completa corrigida, a compilação Release passou e CTest passou
 em 33 de 33 testes, em 3,50 segundos. O teste `boot_window_input` usou os
 drivers SDL dummy/software. Não houve validação interativa de Vulkan, áudio,
-controle ou execução do jogo.
+controle ou execução do jogo. O launcher Go não foi compilado. O comando `go`
+não está instalado neste ambiente, e `launcher/package.py` exige as imagens
+`cover.jpg`, `default.bmp` e `launcher.ico`, que a fonte recebida não inclui.
 
 ## Relação com os defeitos relatados
 
