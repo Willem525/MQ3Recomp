@@ -255,4 +255,8 @@ if(BUILD_TESTING)
     add_executable(mq3_eeprom_file_tests tests/eeprom_file_tests.cpp)
     target_link_libraries(mq3_eeprom_file_tests PRIVATE mq3_runtime)
     add_test(NAME eeprom_file COMMAND mq3_eeprom_file_tests)
+
+    add_executable(mq3_video_priority_differential tests/video_priority_differential.cpp)
+    target_link_libraries(mq3_video_priority_differential PRIVATE mq3_runtime)
+    add_test(NAME video_priority_differential COMMAND mq3_video_priority_differential)
 endif()

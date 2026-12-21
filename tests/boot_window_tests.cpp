@@ -93,7 +93,9 @@ void check_default_inputs() {
     require(!running && window.restart_requested(), "confirmed menu restart requests a fresh boot");
 }
 
-int main() try {
+int main(int argc, char** argv) try {
+    (void)argc;
+    (void)argv;
     for (int scale = 1; scale <= 2; ++scale) {
         const char setting[]{static_cast<char>('0' + scale), '\0'};
         require(SDL_setenv_unsafe("MQ3_WINDOW_MODE", setting, 1) == 0, "set requested scale");

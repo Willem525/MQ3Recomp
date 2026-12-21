@@ -145,7 +145,7 @@ GuestMemory::render_frame() const {
     std::array<std::uint8_t, kScreenWidth * kScreenHeight> background_layer;
     background_layer.fill(5u);
     std::array<std::uint8_t, kScreenWidth * kScreenHeight> window_mask;
-    const bool windows_enabled = (dispcnt & 0x6000u) != 0u;
+    const bool windows_enabled = (dispcnt & 0xE000u) != 0u;
     if (windows_enabled) {
         const auto includes = [](unsigned coordinate, unsigned bounds) {
             const unsigned start = bounds >> 8u, end = bounds & 255u;
@@ -153,6 +153,70 @@ GuestMemory::render_frame() const {
                                 : (coordinate >= start || coordinate < end);
         };
         window_mask.fill(io_[0x4Au]);
+        if ((dispcnt & 0x9000u) == 0x9000u) {
+            constexpr unsigned widths[3][4]{{8,16,32,64}, {16,32,32,64}, {8,8,16,32}};
+            constexpr unsigned heights[3][4]{{8,16,32,64}, {8,8,16,32}, {16,32,32,64}};
+            for (unsigned object = 0; object < 128u; ++object) {
+                const auto base = object * 8u;
+                const auto attr0 = halfword(oam_, base);
+                if (((attr0 >> 10u) & 3u) != 2u) continue;
+                const auto attr1 = halfword(oam_, base + 2u);
+                const auto attr2 = halfword(oam_, base + 4u);
+                const unsigned shape = attr0 >> 14u;
+                const bool affine = (attr0 & 0x0100u) != 0u;
+                if (shape == 3u || (!affine && (attr0 & 0x0200u))) continue;
+                const unsigned width = widths[shape][attr1 >> 14u];
+                const unsigned height = heights[shape][attr1 >> 14u];
+                const unsigned scale = affine && (attr0 & 0x0200u) ? 2u : 1u;
+                const unsigned box_width = width * scale;
+                const unsigned box_height = height * scale;
+                const int x_origin = int(attr1 & 511u);
+                const int y_origin = int(attr0 & 255u);
+                const int left = x_origin >= int(kScreenWidth) ? x_origin - 512 : x_origin;
+                const int top = y_origin + int(box_height) > 256 ? y_origin - 256 : y_origin;
+                const int min_x = std::max(0, -left);
+                const int max_x = std::min(int(box_width), int(kScreenWidth) - left);
+                if (min_x >= max_x || top >= int(kScreenHeight)) continue;
+                std::array<int, 4> matrix{};
+                if (affine) {
+                    const auto matrix_base = 6u + ((attr1 >> 9u) & 31u) * 32u;
+                    for (unsigned i = 0; i < matrix.size(); ++i)
+                        matrix[i] = std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(halfword(oam_, matrix_base + i * 8u)));
+                }
+                const bool color256 = (attr0 & 0x2000u) != 0u;
+                const unsigned units = color256 ? 2u : 1u;
+                unsigned start_tile = attr2 & 1023u;
+                if (mode >= 3u && start_tile < 512u) continue;
+                const bool linear = (dispcnt & 0x10u) != 0u;
+                if (!linear && color256) start_tile &= ~1u;
+                const unsigned stride = linear ? width / 8u * units : 32u;
+                for (unsigned y = 0; y < box_height; ++y) {
+                    const unsigned screen_y = (y_origin + y) & 255u;
+                    if (screen_y >= kScreenHeight) continue;
+                    for (int x = min_x; x < max_x; ++x) {
+                        unsigned sx = unsigned(x), sy = y;
+                        if (affine) {
+                            const int dx = x - int(box_width / 2u);
+                            const int dy = int(y) - int(box_height / 2u);
+                            const int tx = ((matrix[0] * dx + matrix[1] * dy) >> 8) + int(width / 2u);
+                            const int ty = ((matrix[2] * dx + matrix[3] * dy) >> 8) + int(height / 2u);
+                            if (tx < 0 || ty < 0 || tx >= int(width) || ty >= int(height)) continue;
+                            sx = static_cast<unsigned>(tx);
+                            sy = static_cast<unsigned>(ty);
+                        } else {
+                            if (attr1 & 0x1000u) sx = width - 1u - unsigned(x);
+                            if (attr1 & 0x2000u) sy = height - 1u - y;
+                        }
+                        const unsigned tile = (start_tile + sy / 8u * stride + sx / 8u * units) & 1023u;
+                        const unsigned offset = tile * 32u +
+                            (color256 ? (sy & 7u) * 8u + (sx & 7u) : (sy & 7u) * 4u + (sx & 7u) / 2u);
+                        const unsigned byte = vram_[0x10000u + (offset & 0x7FFFu)];
+                        const unsigned index = color256 ? byte : (byte >> ((sx & 1u) * 4u)) & 15u;
+                        if (index) window_mask[screen_y * kScreenWidth + unsigned(left + x)] = io_[0x4Bu];
+                    }
+                }
+            }
+        }
         for (int window = 1; window >= 0; --window) {
             if (!(dispcnt & (0x2000u << window))) continue;
             const auto horizontal = halfword(io_, 0x40u + unsigned(window) * 2u);
