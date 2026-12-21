@@ -1,0 +1,76 @@
+# Investigação gráfica da fonte interna 0.78.40
+
+## Procedência e linha de base
+
+A fonte foi recebida no pacote `MagicalQuest3-Recomp-v0.78.40-fonte.zip`, com
+SHA-256 `CC9882A69AE208283C4227C5A7EF1D63F3A98D409508948DBDCF436227D1B79C`.
+`CMakeLists.txt`, `launcher/main_windows.go` e `launcher/runtime_windows.go`
+identificam a versão interna 0.78.40. O README da distribuição foi preservado.
+O README do pacote foi importado como `README-fonte-v0.78.40.md`. O texto desse
+README ainda menciona versões 0.77.x e não foi usado para definir a versão.
+
+A importação começou do commit `10ebe7d99d7df0772d280a8e9c73c193f0a0ee7e`
+em uma branch separada. O commit `69c6e38` registra a fonte-base e o commit
+`3355a43` contém a mudança gráfica e os testes. Não foram importados ROM,
+BIOS, save, capturas do jogo, executáveis, imagens do launcher, imagens de
+exemplo da SDL3 ou resultados de compilação.
+
+MSVC 19.44.35230, Windows SDK 10.0.26100, CMake 3.31.12 e o gerador Visual
+Studio 17 2022 foram usados no Windows x64. A configuração de núcleo, com
+`MQ3_BUILD_SDL_WINDOW=OFF`, compilou em Release. Antes da primeira mudança,
+CTest passou em 31 de 31 testes, em 3,29 segundos. A configuração completa com
+SDL3 incluída compilou os alvos principais, mas falhou na ligação de
+`mq3_boot_window_tests` porque a entrada `main()` não correspondia à assinatura
+esperada por `SDL_main.h`. A assinatura do teste foi corrigida no segundo commit.
+
+## Teste diferencial sintético
+
+O teste `video_priority_differential` compara pixels produzidos pelo runtime
+com um resultado calculado diretamente das regras de camadas e janelas do
+[GBATEK](https://rust-console.github.io/gbatek-gbaonly/). Os dados de tiles,
+paleta, OAM e registradores são sintéticos. As 16 combinações de prioridade
+entre BG0 e BG1 passaram antes da mudança. Isso descartou a hipótese inicial
+de que o runtime ignorava a prioridade dos fundos.
+
+O caso de janela OBJ falhou na fonte-base. Com BG0 visível fora da janela e
+oculto dentro dela, um único pixel opaco do OBJ em modo janela deveria mostrar
+o backdrop. O runtime mostrou BG0 nos dois pixels amostrados. A causa está em
+`render_frame()`, que reconhecia apenas WIN0/WIN1 e descartava OBJs em modo
+janela. A correção aplica a máscara dos pixels opacos antes dos fundos e mantém
+WIN0/WIN1 acima da janela OBJ. O mesmo teste passou depois da mudança,
+incluindo transparência do OBJ e precedência de WIN0.
+
+Na configuração completa corrigida, a compilação Release passou e CTest passou
+em 33 de 33 testes, em 3,50 segundos. O teste `boot_window_input` usou os
+drivers SDL dummy/software. Não houve validação interativa de Vulkan, áudio,
+controle ou execução do jogo.
+
+## Relação com os defeitos relatados
+
+Foram lidos somente registradores e atributos de 720 quadros em seis capturas
+locais já existentes. Nenhum desses quadros ativou a janela OBJ e nenhum
+continha um OBJ nesse modo. As capturas mostraram modo 0 com WIN0, quatro
+camadas BG e OBJ habilitados. Portanto, a correção de janela OBJ resolve uma
+divergência reproduzível do runtime, mas **não explica os defeitos relatados no
+sprite do personagem ou na textura do pilar** com a evidência disponível.
+Capturas, ROM e saves não foram copiados para o repositório.
+
+## Desempenho sintético
+
+`tools/video-benchmark` compila o mesmo cenário de 256 quadros medidos com o
+runtime original e o corrigido. Foram feitos três pares de execuções Release.
+Com a janela OBJ desligada, os tempos médios por quadro ficaram entre 169 e
+201 µs na fonte-base e entre 167 e 221 µs na fonte corrigida. A variação das
+execuções impede concluir uma regressão nesse cenário. Com a janela OBJ
+ligada, os intervalos foram de 169 a 212 µs na fonte-base e de 206 a 278 µs
+na fonte corrigida. O trabalho adicional de rasterizar a máscara é esperado.
+Esses números medem somente composição sintética, sem apresentação SDL ou
+execução do jogo. Não constituem uma comparação de FPS do jogo.
+
+## Próxima investigação
+
+Reproduzir a cena relatada no runtime 0.78.40 e no mGBA com a mesma ROM local,
+save, sequência de entradas e quadro de comparação. Comparar os registradores,
+OAM, paleta e VRAM localmente, começando pelo primeiro pixel divergente. Criar
+um caso sintético reduzido da causa confirmada antes de outra mudança no
+runtime. Nenhum dado proprietário deve entrar nos testes versionados.
