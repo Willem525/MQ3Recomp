@@ -1,0 +1,15 @@
+/build-*/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.log
+*.gba
+*.sav
+*.savestate
+*.ss[0-9]
+/launcher/*.bmp
+/launcher/*.ico
+/launcher/*.jpg
+/launcher/*.png
