@@ -103,6 +103,7 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
                 const auto now = SDL_GetTicksNS();
                 const auto guest_time = window->guest_time_before_wait(now);
                 if (next_frame_ns > now) SDL_DelayPrecise(next_frame_ns - now);
+                const auto pacing_time = SDL_GetTicksNS() - now;
                 // Rebase after a stall of a full frame to avoid catch-up bursts.
                 if (next_frame_ns == 0u || now - std::min(now, next_frame_ns) >= frame_period_ns)
                     next_frame_ns = now;
@@ -117,7 +118,7 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
                     }
                     next_save_ns = now + 1000000000u;
                 }
-                if (!window->update(memory, guest_time)) return window->restart_requested();
+                if (!window->update(memory, guest_time, pacing_time)) return window->restart_requested();
             }
         } else if (show_window) {
             if (step % operations_per_frame == 0u) memory.clear_audio_samples();

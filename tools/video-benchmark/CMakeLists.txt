@@ -12,3 +12,5 @@ add_library(mq3_runtime STATIC
 target_include_directories(mq3_runtime PUBLIC "${MQ3_SOURCE_ROOT}/include")
 add_executable(video_benchmark video_benchmark.cpp)
 target_link_libraries(video_benchmark PRIVATE mq3_runtime)
+add_executable(sprite_benchmark sprite_benchmark.cpp)
+target_link_libraries(sprite_benchmark PRIVATE mq3_runtime)

@@ -90,16 +90,18 @@ class BootWindow {
 
     struct FrameStats {
         Uint64 last_start{}, last_end{};
-        Uint64 interval{}, guest{}, compose{}, present{}, worst{};
+        Uint64 interval{}, guest{}, compose{}, present{}, pacing{}, worst{};
         unsigned frames{};
 
-        void record(Uint64 start, Uint64 guest_time, Uint64 cpu_video, Uint64 sdl_video) {
+        void record(Uint64 start, Uint64 guest_time, Uint64 cpu_video, Uint64 sdl_video,
+                    Uint64 pacing_time) {
             if (last_start != 0) {
                 const auto frame = start - last_start;
                 interval += frame;
                 guest += guest_time;
                 compose += cpu_video;
                 present += sdl_video;
+                pacing += pacing_time;
                 worst = std::max(worst, frame);
                 ++frames;
             }
@@ -109,8 +111,10 @@ class BootWindow {
             const auto ms = [this](Uint64 ns) { return double(ns) / (1000000.0 * frames); };
             std::cout << "Video: " << 1000.0 / ms(interval) << " FPS; avg ms/frame"
                       << " guest=" << ms(guest) << " compose=" << ms(compose)
-                      << " SDL=" << ms(present) << "; worst frame=" << double(worst) / 1000000.0 << " ms" << std::endl;
-            interval = guest = compose = present = worst = 0;
+                      << " SDL=" << ms(present) << " pacing=" << ms(pacing)
+                      << " work=" << ms(guest + compose + present)
+                      << "; worst frame=" << double(worst) / 1000000.0 << " ms" << std::endl;
+            interval = guest = compose = present = pacing = worst = 0;
             frames = 0;
         }
     } stats_;
@@ -190,7 +194,8 @@ public:
 
     bool restart_requested() const noexcept { return restart_requested_; }
 
-    bool update(mq3::cpu::GuestMemory& memory, Uint64 guest_time = 0) {
+    bool update(mq3::cpu::GuestMemory& memory, Uint64 guest_time = 0,
+                Uint64 pacing_time = 0) {
         const auto start = log_video_ ? SDL_GetTicksNS() : 0u;
         std::uint16_t pad_taps = 0;
         const auto window_id = SDL_GetWindowID(window_.get());
@@ -284,7 +289,7 @@ public:
             return result == PauseMenu::Result::resume;
         }
         if (log_video_) stats_.record(start, guest_time, present_start - compose_start,
-                                      SDL_GetTicksNS() - present_start);
+                                      SDL_GetTicksNS() - present_start, pacing_time);
         return true;
     }
 };
