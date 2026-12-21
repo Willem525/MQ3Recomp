@@ -51,6 +51,20 @@ despacha uma entrada por instrução guest e avança eventos de hardware após
 cada operação. Otimizar esse caminho requer testes diferenciais de CPU,
 interrupções e temporização antes de alterar a granularidade de execução.
 
+O benchmark versionado pode ser compilado no Windows a partir da raiz da fonte.
+Para comparar com a fonte-base, repita os comandos em uma extração isolada do
+pacote original, apontando `MQ3_SOURCE_ROOT` para ela.
+
+```powershell
+$source = (Resolve-Path .).Path.Replace('\', '/')
+cmake -S tools/video-benchmark -B build-sprite-benchmark -G "Visual Studio 17 2022" -A x64 "-DMQ3_SOURCE_ROOT=$source"
+cmake --build build-sprite-benchmark --config Release --target sprite_benchmark
+& build-sprite-benchmark/Release/sprite_benchmark.exe
+```
+
+O SHA-256 da DLL compilada com a nova instrumentação é
+`16800A88F036D9906E4D8E9FB24901C77378E3B4EAB24531CAF880870D6D0545`.
+
 ## Próxima verificação
 
 Obter um log novo de uma sessão Vulkan em que ocorra a queda sem F8. O log
