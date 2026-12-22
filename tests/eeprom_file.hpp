@@ -5,6 +5,12 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#endif
 
 class EepromFile {
     using Image = mq3::cpu::GuestMemory::EepromImage;
@@ -13,13 +19,41 @@ class EepromFile {
     Image original_;
     static constexpr std::size_t kSmallEeprom = 512u;
     bool small_image_ = false;
+#ifdef _WIN32
+    HANDLE owner_ = INVALID_HANDLE_VALUE;
+#endif
+
+    void release_lock() noexcept {
+        std::error_code ignored;
+        std::filesystem::remove(lock_ / "save.tmp", ignored);
+#ifdef _WIN32
+        if (owner_ != INVALID_HANDLE_VALUE) {
+            CloseHandle(owner_); // The OS also releases this handle after a crash.
+            owner_ = INVALID_HANDLE_VALUE;
+        }
+#endif
+        std::filesystem::remove(lock_, ignored);
+    }
 
 public:
     EepromFile(const std::filesystem::path& filename, mq3::cpu::GuestMemory& memory)
         : path_(filename), lock_(path_), original_(memory.eeprom_image()) {
         lock_ += ".lock";
+#ifdef _WIN32
+        // The directory can survive an abnormal exit. The exclusive OS handle,
+        // rather than directory existence, identifies a live save owner.
+        if (!std::filesystem::create_directory(lock_) &&
+            !std::filesystem::is_directory(lock_))
+            throw std::runtime_error("Expected an EEPROM lock directory");
+        owner_ = CreateFileW((lock_ / "owner").c_str(), GENERIC_READ | GENERIC_WRITE | DELETE,
+                             0, nullptr, OPEN_ALWAYS,
+                             FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        if (owner_ == INVALID_HANDLE_VALUE)
+            throw std::runtime_error("EEPROM save is already in use or its lock could not be acquired");
+#else
         if (!std::filesystem::create_directory(lock_))
             throw std::runtime_error("EEPROM save is already in use or has a stale lock");
+#endif
         try {
             if (std::filesystem::exists(path_)) {
                 if (!std::filesystem::is_regular_file(path_))
@@ -37,8 +71,7 @@ public:
                 memory.load_eeprom_image(original_);
             }
         } catch (...) {
-            std::error_code ignored;
-            std::filesystem::remove(lock_, ignored);
+            release_lock();
             throw;
         }
     }
@@ -47,9 +80,7 @@ public:
     EepromFile& operator=(const EepromFile&) = delete;
 
     ~EepromFile() {
-        std::error_code ignored;
-        std::filesystem::remove(lock_ / "save.tmp", ignored);
-        std::filesystem::remove(lock_, ignored);
+        release_lock();
     }
 
     bool flush(const mq3::cpu::GuestMemory& memory) {

@@ -22,7 +22,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var launcherVersion = "0.1.0"
+var launcherVersion = "0.1.1"
 
 //go:embed Source.zip
 var source []byte
@@ -155,6 +155,7 @@ func run() error {
 	showError := func(err error) { walk.MsgBox(window, "mq3r", err.Error(), walk.MsgBoxIconError) }
 	fullscreenUpdateRequired := tr("Recompile o jogo para usar Tela cheia sem bordas.")
 	filterUpdateRequired := tr("Recompile o jogo para usar antialiasing.")
+	runtimeUpdateRequired := tr("Runtime anterior. Use Recompilar para atualizar.")
 	fullscreenAvailable := func(installed installation) bool {
 		if windowMode != "fullscreen" {
 			return true
@@ -193,17 +194,19 @@ func run() error {
 		rom.SetReadOnly(action)
 		destination.SetReadOnly(action)
 		installed := findBuild(strings.TrimSpace(destination.Text()), active)
-		ready := installed.Executable != "" && fullscreenAvailable(installed) && filterAvailable(installed)
+		ready := installed.Executable != "" && installed.Runtime == runtimeVersion && fullscreenAvailable(installed) && filterAvailable(installed)
 		romReady := ready && verifyROM(strings.TrimSpace(rom.Text())) == nil
 		play.SetEnabled(!action && romReady)
 		romRequired := tr("Compilação encontrada. Selecione uma ROM de GBA compatível.")
-		if !action && installed.Executable != "" && !fullscreenAvailable(installed) {
+		if !action && installed.Executable != "" && installed.Runtime != runtimeVersion {
+			status.SetText(runtimeUpdateRequired)
+		} else if !action && installed.Executable != "" && !fullscreenAvailable(installed) {
 			status.SetText(fullscreenUpdateRequired)
 		} else if !action && installed.Executable != "" && !filterAvailable(installed) {
 			status.SetText(filterUpdateRequired)
 		} else if !action && ready && !romReady {
 			status.SetText(romRequired)
-		} else if status.Text() == fullscreenUpdateRequired || status.Text() == filterUpdateRequired || status.Text() == romRequired {
+		} else if status.Text() == runtimeUpdateRequired || status.Text() == fullscreenUpdateRequired || status.Text() == filterUpdateRequired || status.Text() == romRequired {
 			if romReady {
 				status.SetText(tr("Compilação existente pronta. Clique em Jogar."))
 			} else {
@@ -311,6 +314,10 @@ func run() error {
 		selected := findBuild(root, active)
 		if selected.Executable == "" {
 			showError(errors.New(tr("nenhuma compilação válida encontrada")))
+			return
+		}
+		if selected.Runtime != runtimeVersion {
+			showError(errors.New(runtimeUpdateRequired))
 			return
 		}
 		if !fullscreenAvailable(selected) {
@@ -721,7 +728,7 @@ func run() error {
 	updateButton.MinSize.Width, updateButton.MaxSize.Width = 120, 120
 	playButton.MinSize.Width, playButton.MaxSize.Width = 176, 176
 	layout := MainWindow{
-		AssignTo: &window, Title: "mq3r " + launcherVersion,
+		AssignTo: &window, Title: "MQ3 - Recomp v" + launcherVersion,
 		Size: Size{Width: launcherClientWidth, Height: launcherClientHeight},
 		Font: themeFont(11, false), Background: surface(plum),
 		Layout: VBox{Margins: Margins{Left: 18, Top: 10, Right: 18, Bottom: 16}, Spacing: 10},

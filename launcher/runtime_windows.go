@@ -21,7 +21,7 @@ import (
 	"syscall"
 )
 
-const runtimeVersion = "0.78.41"
+const runtimeVersion = "0.78.42"
 const romHash = "28ce9d2e800b54c0f6a580e2193c23f80b6e2567890bb9048901a3ff8f163d6c"
 
 var versionPattern = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)(?:\.([0-9]+))?$`)

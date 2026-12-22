@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(MagicalQuest3Recomp VERSION 0.78.41 LANGUAGES CXX)
+project(MagicalQuest3Recomp VERSION 0.78.42 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
