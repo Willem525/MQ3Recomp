@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
@@ -21,7 +22,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var launcherVersion = "0.78.40"
+var launcherVersion = "0.1.0-rc"
 
 //go:embed Source.zip
 var source []byte
@@ -46,6 +47,14 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 		}
 		os.Exit(code)
+	}
+	if len(os.Args) >= 2 && os.Args[1] == updateWorkerFlag {
+		if err := runUpdateWorker(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			walk.MsgBox(nil, "mq3r", err.Error(), walk.MsgBoxIconError)
+			os.Exit(1)
+		}
+		return
 	}
 	if err := run(); err != nil {
 		walk.MsgBox(nil, "mq3r", err.Error(), walk.MsgBoxIconError)
@@ -114,8 +123,8 @@ func run() error {
 	}
 	var progress goldProgress
 	var status *walk.Label
-	var build, play, clear, logs, languageButton, chooseROM, chooseFolder *walk.CustomWidget
-	var action, requirementsReady, closeRequested, gameRunning bool
+	var build, play, update, clear, logs, languageButton, chooseROM, chooseFolder *walk.CustomWidget
+	var action, requirementsReady, closeRequested, gameRunning, updateRunning bool
 	captureContext, cancelCapture := context.WithCancel(context.Background())
 	defer cancelCapture()
 	var captures sync.WaitGroup
@@ -142,6 +151,7 @@ func run() error {
 	}
 	refresh := func() {
 		build.SetEnabled(!action && requirementsReady)
+		update.SetEnabled(!action)
 		clear.SetEnabled(!action)
 		languageButton.SetEnabled(!action)
 		for _, button := range rendererButtons {
@@ -172,7 +182,7 @@ func run() error {
 				status.SetText(tr("Selecione a ROM e a pasta de destino."))
 			}
 		}
-		for _, button := range []*walk.CustomWidget{build, play, clear, logs, languageButton, chooseROM, chooseFolder} {
+		for _, button := range []*walk.CustomWidget{build, play, update, clear, logs, languageButton, chooseROM, chooseFolder} {
 			_ = button.Invalidate()
 		}
 	}
@@ -349,6 +359,71 @@ func run() error {
 					status.SetText(tr("Jogo encerrado."))
 				}
 				refresh()
+			})
+		}()
+	}
+	startUpdate := func() {
+		action, updateRunning = true, true
+		status.SetText(tr("Procurando atualizações…"))
+		refresh()
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			release, asset, err := findUpdate(ctx, launcherVersion)
+			cancel()
+			window.Synchronize(func() {
+				if closeRequested {
+					action, updateRunning = false, false
+					_ = window.Close()
+					return
+				}
+				if err != nil || release == nil {
+					action, updateRunning = false, false
+					if err != nil {
+						status.SetText(tr("Falha ao verificar atualizações."))
+						showError(err)
+					} else {
+						status.SetText(tr("Nenhuma atualização disponível."))
+					}
+					refresh()
+					return
+				}
+				confirmed := false
+				_, err := launcherChoice(window, tr("Atualização disponível"),
+					fmt.Sprintf(tr("A versão %s está disponível. Baixar e instalar? O launcher será reiniciado."), release.TagName),
+					tr("Cancelar"), tr("Atualizar"), func() {}, func() { confirmed = true })
+				if err != nil || !confirmed {
+					action, updateRunning = false, false
+					if err != nil {
+						showError(err)
+					}
+					refresh()
+					return
+				}
+				status.SetText(tr("Baixando atualização…"))
+				go func(release updateRelease, asset updateAsset) {
+					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+					staged, err := stageUpdate(ctx, release, asset)
+					cancel()
+					if err == nil {
+						err = startUpdateWorker(staged, asset.Digest)
+					}
+					window.Synchronize(func() {
+						action, updateRunning = false, false
+						if err != nil {
+							status.SetText(tr("Falha na atualização."))
+							showError(err)
+							if closeRequested {
+								_ = window.Close()
+							}
+							refresh()
+							return
+						}
+						status.SetText(tr("Reiniciando o launcher atualizado…"))
+						if err := window.Close(); err != nil {
+							showError(err)
+						}
+					})
+				}(*release, *asset)
 			})
 		}()
 	}
@@ -589,7 +664,9 @@ func run() error {
 	}, showError))
 	playButton := themedButton(&play, tr("Jogar"), true, nil, startGame)
 	buildButton := themedButton(&build, tr("Recompilar"), false, nil, startBuild)
+	updateButton := themedButton(&update, tr("Atualizar"), false, nil, startUpdate)
 	buildButton.MinSize.Width, buildButton.MaxSize.Width = 178, 178
+	updateButton.MinSize.Width, updateButton.MaxSize.Width = 120, 120
 	playButton.MinSize.Width, playButton.MaxSize.Width = 176, 176
 	layout := MainWindow{
 		AssignTo: &window, Title: "mq3r " + launcherVersion,
@@ -611,6 +688,7 @@ func run() error {
 				Label{TextColor: cream, AssignTo: &status, Text: tr("Selecione a ROM e a pasta de destino.")},
 				Composite{Background: surface(plum), Layout: launcherPathLayout{strip: footerStrip}, Children: []Widget{
 					progress.control(),
+					updateButton,
 					buildButton,
 					playButton,
 				}},
@@ -650,6 +728,8 @@ func run() error {
 			*canceled = true
 			if gameRunning {
 				status.SetText(tr("O launcher será fechado quando o jogo encerrar."))
+			} else if updateRunning {
+				status.SetText(tr("O launcher será fechado quando a atualização terminar."))
 			} else {
 				status.SetText(tr("O launcher será fechado quando a recompilação terminar."))
 			}

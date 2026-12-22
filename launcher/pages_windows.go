@@ -116,16 +116,17 @@ func (item *launcherPathItem) PerformLayout() []walk.LayoutResultItem {
 			{Item: children[2], Bounds: walk.Rectangle{X: left + middle + 2*gap, Width: right, Height: size.Height}},
 		}
 	case footerStrip:
-		if len(children) != 3 {
+		if len(children) != 4 {
 			return nil
 		}
-		build, play, gap, near := px(178), px(176), px(38), px(8)
-		width := max(0, size.Width-build-play-gap-near)
+		update, build, play, gap, near := px(120), px(178), px(176), px(8), px(30)
+		width := max(0, size.Width-update-build-play-near-3*gap)
 		buttonHeight, barHeight := px(themeButtonHeight), px(progressHeight)
 		return []walk.LayoutResultItem{
 			{Item: children[0], Bounds: walk.Rectangle{Y: (buttonHeight - barHeight) / 2, Width: width, Height: barHeight}},
-			{Item: children[1], Bounds: walk.Rectangle{X: width + gap, Width: build, Height: buttonHeight}},
-			{Item: children[2], Bounds: walk.Rectangle{X: width + gap + build + near, Width: play, Height: buttonHeight}},
+			{Item: children[1], Bounds: walk.Rectangle{X: width + near, Width: update, Height: buttonHeight}},
+			{Item: children[2], Bounds: walk.Rectangle{X: width + near + update + gap, Width: build, Height: buttonHeight}},
+			{Item: children[3], Bounds: walk.Rectangle{X: width + near + update + gap + build + gap, Width: play, Height: buttonHeight}},
 		}
 	case frameStrip:
 		if len(children) != 1 {
