@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -33,6 +34,9 @@ if not go or not rsrc:
     parser.error("Go and rsrc are required")
 
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "launcher"))
+from icon_assets import matching_icons
+
 digest = hashlib.sha256(args.launcher.read_bytes()).hexdigest()
 output = args.output.resolve()
 with tempfile.TemporaryDirectory(prefix="mq3r-installer-") as temporary:
@@ -42,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix="mq3r-installer-") as temporary:
     for name in ("go.mod", "go.sum", "mq3r.manifest"):
         shutil.copyfile(root / "launcher" / name, work / name)
     shutil.copyfile(args.launcher, work / "launcher.exe")
-    shutil.copyfile(args.icon, work / "launcher.ico")
+    matching_icons(args.icon, work / "launcher.ico", work / "window-icon.bmp")
     shutil.copyfile(args.cover, work / "cover.jpg")
     env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0", GOTOOLCHAIN="local")
     subprocess.run([str(Path(rsrc).resolve()), "-arch", "amd64", "-ico", "launcher.ico",

@@ -25,6 +25,9 @@ import (
 //go:embed launcher.exe
 var launcher []byte
 
+//go:embed launcher.ico
+var desktopIcon []byte
+
 //go:embed cover.jpg
 var cover []byte
 
@@ -69,6 +72,7 @@ func installerError(err error, english bool) string {
 	message := err.Error()
 	for from, to := range map[string]string{
 		"pacote do launcher incompleto":        "launcher package is incomplete",
+		"pacote do ícone incompleto":           "icon package is incomplete",
 		"SHA-256 do pacote inválido":           "package SHA-256 is invalid",
 		"SHA-256 do launcher não confere":      "launcher SHA-256 does not match",
 		"caminho de instalação inválido":       "invalid installation path",
@@ -80,12 +84,12 @@ func installerError(err error, english bool) string {
 	return message
 }
 
-func createShortcut(path, target string) error {
+func createShortcut(path, target, icon string) error {
 	work := filepath.Dir(target)
 	script := "$ErrorActionPreference='Stop';$link=(New-Object -ComObject WScript.Shell).CreateShortcut(" + quotePowerShell(path) + ");" +
 		"$link.TargetPath=" + quotePowerShell(target) + ";" +
 		"$link.WorkingDirectory=" + quotePowerShell(work) + ";" +
-		"$link.IconLocation=" + quotePowerShell(target+",0") + ";" +
+		"$link.IconLocation=" + quotePowerShell(icon+",0") + ";" +
 		"$link.Description='MQ3 Recomp';$link.Save()"
 	encoded := utf16.Encode([]rune(script))
 	bytes := make([]byte, len(encoded)*2)
@@ -113,9 +117,21 @@ func install(data []byte, digest, directory, shortcut string) error {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return err
 	}
+	if len(desktopIcon) == 0 {
+		return errors.New("pacote do ícone incompleto")
+	}
+	iconDigest := sha256.Sum256(desktopIcon)
+	iconPath := filepath.Join(directory, fmt.Sprintf("MQ3 Recomp-%x.ico", iconDigest[:6]))
+	if current, err := os.ReadFile(iconPath); err == nil && bytes.Equal(current, desktopIcon) {
+		// Keep the existing icon file; its name is tied to its content.
+	} else {
+		if err := os.WriteFile(iconPath, desktopIcon, 0600); err != nil {
+			return err
+		}
+	}
 	target := filepath.Join(directory, launcherName)
 	if current, err := os.ReadFile(target); err == nil && verifyLauncher(current, digest) == nil {
-		return createShortcut(shortcut, target)
+		return createShortcut(shortcut, target, iconPath)
 	}
 	temp, err := os.CreateTemp(directory, ".mq3r-install-*.exe")
 	if err != nil {
@@ -145,7 +161,7 @@ func install(data []byte, digest, directory, shortcut string) error {
 		}
 		return err
 	}
-	if err := createShortcut(shortcut, target); err != nil {
+	if err := createShortcut(shortcut, target, iconPath); err != nil {
 		_ = os.Remove(target)
 		if backup != "" {
 			_ = os.Rename(backup, target)

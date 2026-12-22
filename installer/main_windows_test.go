@@ -33,6 +33,16 @@ func TestInstallAndDesktopShortcut(t *testing.T) {
 	if err != nil || !strings.EqualFold(strings.TrimSpace(string(output)), target) {
 		t.Fatalf("shortcut target = %q, %v; want %q", output, err, target)
 	}
+	readIcon := "(New-Object -ComObject WScript.Shell).CreateShortcut(" + quotePowerShell(shortcut) + ").IconLocation"
+	location, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", readIcon).Output()
+	iconPath := strings.TrimSuffix(strings.TrimSpace(string(location)), ",0")
+	if err != nil || !strings.HasSuffix(strings.ToLower(iconPath), ".ico") {
+		t.Fatalf("shortcut icon = %q, %v", location, err)
+	}
+	iconData, err := os.ReadFile(iconPath)
+	if err != nil || string(iconData) != string(desktopIcon) {
+		t.Fatalf("shortcut icon file = %d bytes, %v", len(iconData), err)
+	}
 	if err := install(data, digest, directory, shortcut); err != nil {
 		t.Fatalf("repeat installation: %v", err)
 	}
