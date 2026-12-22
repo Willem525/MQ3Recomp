@@ -10,6 +10,8 @@ A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O la
 
 Em **Vídeo**, escolha o tamanho da janela, o antialiasing (**Nenhum**, **2x** ou **4x**) e o renderizador. As opções de antialiasing usam um filtro de bordas para arte em pixels. Para usá-las com uma compilação anterior à versão interna 0.78.41, clique em **Recompilar**.
 
+Durante o jogo, pressione **ESC** para abrir o menu de pausa. Nele você pode continuar, ajustar o volume, reiniciar o jogo ou sair para a área de trabalho. Reiniciar e sair exigem confirmação.
+
 ## Atualizações
 
 O botão **Atualizar** consulta a API pública de Releases do GitHub por HTTPS, baixa a versão superior do asset `mq3r-vVERSÃO.exe`, confere o tamanho e o SHA-256 informado pela API, fecha a instância atual, preserva uma cópia do executável anterior ao lado dele e reinicia a nova versão. O atalho continua apontando para o launcher instalado. Não exige GitHub CLI, conta ou token.

@@ -10,6 +10,8 @@ Building requires Visual Studio Build Tools with x64 MSVC and the Windows SDK. T
 
 Under **Video**, choose the window size, antialiasing (**None**, **2x**, or **4x**), and renderer. The antialiasing options use an edge filter for pixel art. If your existing game build predates internal runtime version 0.78.41, click **Rebuild** before using them.
 
+During gameplay, press **ESC** to open the pause menu. You can resume, adjust the volume, restart the game, or exit to the desktop. Restarting and exiting require confirmation.
+
 ## Updates
 
 The **Update** button checks the public GitHub Releases API over HTTPS, downloads a newer `mq3r-vVERSION.exe` asset, verifies its size and SHA-256 against the API metadata, keeps a recovery copy of the previous launcher beside it, and restarts. The desktop shortcut continues to point to the installed launcher. GitHub CLI, an account, and a token are not required.
