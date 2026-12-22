@@ -543,7 +543,7 @@ func run() error {
 			}))
 	}
 	var scaleChoices []Widget
-	for i, label := range []string{"1x", "2x", tr("Tela cheia")} {
+	for i, label := range []string{"720 × 480", "1440 × 960", tr("Tela cheia")} {
 		mode := windowModes[i]
 		scaleChoices = append(scaleChoices, themedButton(&scaleButtons[i], label, false,
 			func() bool { return windowMode == mode }, func() {
@@ -676,7 +676,7 @@ func run() error {
 		VSpacer{},
 	})
 	videoSection := framedSection(nil, tr("Vídeo"), 0, []Widget{
-		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("Escala da janela")},
+		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("Tamanho da janela")},
 		Composite{MaxSize: Size{Height: themeButtonHeight}, Background: surface(plum), Layout: HBox{MarginsZero: true, Spacing: 6}, Children: scaleChoices},
 		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("Antialiasing")},
 		Composite{MaxSize: Size{Height: themeButtonHeight}, Background: surface(plum), Layout: HBox{MarginsZero: true, Spacing: 6}, Children: filterChoices},

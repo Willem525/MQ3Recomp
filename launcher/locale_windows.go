@@ -91,7 +91,7 @@ var englishText = map[string]string{
 	"Direita":                                                     "Right",
 	"Direito (B / ○)":                                             "Right (B / ○)",
 	"Em falta":                                                    "Missing",
-	"Escala da janela":                                            "Window scale",
+	"Tamanho da janela":                                           "Window size",
 	"Espaço":                                                      "Space",
 	"Esquerda":                                                    "Left",
 	"Esquerdo (X / □)":                                            "Left (X / □)",

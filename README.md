@@ -8,7 +8,7 @@ Baixe `MQ3-Recomp-Setup-v0.1.1.exe` em [Releases](https://github.com/Willem525/m
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 
-Em **Vídeo**, escolha a escala da janela, o antialiasing (**Nenhum**, **2x** ou **4x**) e o renderizador. As opções de antialiasing usam um filtro de bordas para arte em pixels. Para usá-las com uma compilação anterior à versão interna 0.78.41, clique em **Recompilar**.
+Em **Vídeo**, escolha o tamanho da janela, o antialiasing (**Nenhum**, **2x** ou **4x**) e o renderizador. As opções de antialiasing usam um filtro de bordas para arte em pixels. Para usá-las com uma compilação anterior à versão interna 0.78.41, clique em **Recompilar**.
 
 ## Atualizações
 

@@ -8,7 +8,7 @@ Download `MQ3-Recomp-Setup-v0.1.1.exe` from [Releases](https://github.com/Willem
 
 Building requires Visual Studio Build Tools with x64 MSVC and the Windows SDK. The launcher includes CMake and SDL3. Each player supplies their own ROM.
 
-Under **Video**, choose the window scale, antialiasing (**None**, **2x**, or **4x**), and renderer. The antialiasing options use an edge filter for pixel art. If your existing game build predates internal runtime version 0.78.41, click **Rebuild** before using them.
+Under **Video**, choose the window size, antialiasing (**None**, **2x**, or **4x**), and renderer. The antialiasing options use an edge filter for pixel art. If your existing game build predates internal runtime version 0.78.41, click **Rebuild** before using them.
 
 ## Updates
 

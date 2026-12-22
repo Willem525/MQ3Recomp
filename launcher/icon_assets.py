@@ -14,6 +14,16 @@ def matching_icons(source: Path, desktop: Path, window: Path) -> None:
     with Image.open(source) as original:
         if original.format != "ICO" or original.width != original.height:
             raise ValueError("expected a square ICO source")
+        available = original.info.get("sizes", set())
+        if set((size, size) for size in ICON_SIZES).issubset(available):
+            # Keep every original resource. Extracting only the default 32px
+            # frame was the cause of the blurred desktop shortcut.
+            game_frame = original.ico.getimage((48, 48)).convert("RGB")
+            desktop.parent.mkdir(parents=True, exist_ok=True)
+            window.parent.mkdir(parents=True, exist_ok=True)
+            desktop.write_bytes(source.read_bytes())
+            game_frame.save(window, "BMP")
+            return
         pixels = original.convert("RGBA")
 
     desktop.parent.mkdir(parents=True, exist_ok=True)
@@ -24,7 +34,11 @@ def matching_icons(source: Path, desktop: Path, window: Path) -> None:
     entries = []
     offset = 6 + 16 * len(ICON_SIZES)
     for size in ICON_SIZES:
-        frame = pixels.resize((size, size), Image.Resampling.NEAREST)
+        if size == 48 and pixels.size == (32, 32):
+            frame = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+            frame.paste(pixels, (8, 8))
+        else:
+            frame = pixels.resize((size, size), Image.Resampling.NEAREST)
         encoded = BytesIO()
         frame.save(encoded, "PNG")
         payload = encoded.getvalue()
@@ -41,4 +55,4 @@ def matching_icons(source: Path, desktop: Path, window: Path) -> None:
 
     # SDL3 loads this BMP directly. It uses the same white tile and black
     # border as the desktop icon, so no black rectangle is introduced.
-    pixels.resize((48, 48), Image.Resampling.NEAREST).convert("RGB").save(window, "BMP")
+    pixels.convert("RGB").save(window, "BMP")

@@ -29,13 +29,32 @@ class IconAssetsTests(unittest.TestCase):
                 self.assertEqual(converted.info["sizes"], set((n, n) for n in ICON_SIZES))
                 self.assertEqual(converted.ico.getimage((32, 32)).convert("RGBA").tobytes(),
                                  art.tobytes())
+                medium = converted.ico.getimage((48, 48)).convert("RGBA")
+                self.assertEqual(medium.getpixel((0, 0)), (0, 0, 0, 0))
+                self.assertEqual(medium.crop((8, 8, 40, 40)).tobytes(), art.tobytes())
                 large = converted.ico.getimage((256, 256)).convert("RGBA")
                 self.assertEqual(large.getpixel((0, 0)), (0, 0, 0, 255))
                 self.assertEqual(large.getpixel((24, 24)), (255, 255, 255, 255))
             with Image.open(window) as game:
+                self.assertEqual(game.size, (32, 32))
+                self.assertEqual(game.convert("RGB").tobytes(),
+                                 art.convert("RGB").tobytes())
+
+    def test_complete_ico_is_preserved_and_its_48_pixel_frame_is_used(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            source = directory / "source.ico"
+            complete = directory / "complete.ico"
+            desktop = directory / "desktop.ico"
+            window = directory / "window.bmp"
+            Image.new("RGBA", (32, 32), "red").save(source, format="ICO", sizes=[(32, 32)])
+            matching_icons(source, complete, directory / "fallback.bmp")
+            matching_icons(complete, desktop, window)
+            self.assertEqual(desktop.read_bytes(), complete.read_bytes())
+            with Image.open(complete) as original, Image.open(window) as game:
                 self.assertEqual(game.size, (48, 48))
                 self.assertEqual(game.convert("RGB").tobytes(),
-                                 art.resize((48, 48), Image.Resampling.NEAREST).convert("RGB").tobytes())
+                                 original.ico.getimage((48, 48)).convert("RGB").tobytes())
 
 
 if __name__ == "__main__":
