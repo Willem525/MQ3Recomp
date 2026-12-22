@@ -12,7 +12,7 @@ Instruções permanentes para o Codex e demais agentes que trabalhem neste repos
 
 ## 2. Estado inicial verificado (21/12/2026)
 
-- Repositório: Willem525/magicalquest3gbar; branch principal main.
+- Repositório na verificação inicial: Willem525/magicalquest3gbar; renomeado para Willem525/MQ3Recomp em 22/12/2026. Branch principal: main.
 - Antes da inclusão deste documento, main continha apenas README.md (commit e5c0371979d0eaab4bab763e75baa509cf3a832c). Release mais recente: v0.1.1, de 04/12/2026.
 - Último pacote interno localizado nos arquivos do usuário: mq3r-v0.78.40.zip (05/12/2026). Seu ZIP contém apenas mq3r-v0.78.40.exe; não há árvore de fontes diretamente acessível no ZIP. Não presumir que a versão interna está no Git ou que o executável é suficiente para recompilar.
 - Também foi localizado MagicalQuest3-Recomp-v0.76.0.zip, contendo CMakeLists.txt, include/, src/, tests/, launcher/ e vendor/SDL3-3.2.0/. É uma referência histórica, não a base atual confirmada. Não substituir a série 0.78.x por essa versão.
