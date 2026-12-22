@@ -91,31 +91,41 @@ class BootWindow {
     struct FrameStats {
         Uint64 last_start{}, last_end{};
         Uint64 interval{}, guest{}, compose{}, present{}, pacing{}, worst{};
-        unsigned frames{};
+        std::array<Uint64, 120> intervals{};
+        unsigned frames{}, over_20ms{}, over_25ms{};
 
         void record(Uint64 start, Uint64 guest_time, Uint64 cpu_video, Uint64 sdl_video,
                     Uint64 pacing_time) {
             if (last_start != 0) {
                 const auto frame = start - last_start;
+                intervals[frames] = frame;
                 interval += frame;
                 guest += guest_time;
                 compose += cpu_video;
                 present += sdl_video;
                 pacing += pacing_time;
                 worst = std::max(worst, frame);
+                over_20ms += frame >= 20000000u;
+                over_25ms += frame >= 25000000u;
                 ++frames;
             }
             last_start = start;
             last_end = SDL_GetTicksNS();
             if (frames < 120u) return;
+            auto ordered = intervals;
+            std::sort(ordered.begin(), ordered.end());
             const auto ms = [this](Uint64 ns) { return double(ns) / (1000000.0 * frames); };
             std::cout << "Video: " << 1000.0 / ms(interval) << " FPS; avg ms/frame"
                       << " guest=" << ms(guest) << " compose=" << ms(compose)
                       << " SDL=" << ms(present) << " pacing=" << ms(pacing)
                       << " work=" << ms(guest + compose + present)
-                      << "; worst frame=" << double(worst) / 1000000.0 << " ms" << std::endl;
+                      << "; frame p95=" << double(ordered[113]) / 1000000.0
+                      << " p99=" << double(ordered[118]) / 1000000.0
+                      << " worst=" << double(worst) / 1000000.0
+                      << " ms; over20=" << std::dec << over_20ms << " over25=" << over_25ms
+                      << std::endl;
             interval = guest = compose = present = pacing = worst = 0;
-            frames = 0;
+            frames = over_20ms = over_25ms = 0;
         }
     } stats_;
     bool log_video_{};

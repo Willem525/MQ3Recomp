@@ -72,7 +72,11 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
                      , bool show_window, EepromFile* save
 #endif
                      ) {
-    constexpr unsigned operations_per_frame = 70224u;
+    // The guest clock is still an approximation until CPU and bus wait cycles are modeled.
+    // Two cycles per operation avoids exhausting a whole GBA frame before the game
+    // completes its logic update in sprite-heavy scenes.
+    constexpr unsigned approximate_cycles_per_operation = 2u;
+    constexpr unsigned operations_per_frame = 280896u / approximate_cycles_per_operation;
     std::unordered_map<std::uint64_t, x64::PreparedProgram> programs;
     struct CachedProgram {
         std::uint64_t key{};
@@ -266,8 +270,7 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
             if (window) memory.set_video_instruction(pc, state.r[14]);
 #endif
             cached.entry->execute(state, &memory);
-            // Diagnostic clock until the CPU models instruction and bus wait cycles.
-            memory.advance_lcd(4u);
+            memory.advance_lcd(approximate_cycles_per_operation);
         } catch (const std::runtime_error& error) {
             std::cerr << "Trace stopped after " << std::dec << step << " operations at PC=0x"
                       << std::hex << pc << (thumb ? " Thumb: " : " ARM: ")

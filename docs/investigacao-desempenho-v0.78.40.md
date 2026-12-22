@@ -1,75 +1,42 @@
-# Investigação de frametime na fonte interna 0.78.40
+# Investigação da desaceleração do jogo na fonte interna 0.78.40
 
-## Medição disponível
+## Sintoma e linha de base
 
-O mGBA 0.10.5 é a versão estável atual segundo o
-[site oficial](https://mgba.io/downloads.html). O usuário relata aproximadamente
-60 FPS na maior parte do jogo e quedas para 40 FPS em Vulkan, sem usar F8.
+O usuário observou movimento em câmera lenta perto de sprites durante uma partida em Vulkan, embora o contador da recompilação permanecesse perto de 60 FPS. A primeira captura de log, de 05/12/2026, continha travadas após F8; ela não representava o jogo normal. O log novo, de 21/12/2026, contém 38 janelas de 120 quadros sem F8: a média variou de 58,5925 a 59,74 FPS, com apenas dois quadros isolados acima de 20 ms (45,446 e 55,6597 ms). O maior tempo médio por quadro foi 5,45 ms no guest, 0,74 ms na composição e 1,20 ms no SDL. A lentidão percebida não era uma sequência sustentada de apresentações a 40 FPS.
 
-O `log_data_mq3.txt` fornecido tem data de 05/12/2026. Nas dez janelas de
-120 quadros anteriores às capturas F8, registra de 58,9 a 59,7 FPS, tempo
-médio de execução guest entre 1,9 e 5,8 ms, composição entre 0,26 e 0,78 ms
-e SDL entre 1,19 e 1,43 ms. As janelas de 32,1 e 41,6 FPS seguem três
-salvamentos F8. Os piores quadros foram de 916,6 e 892,9 ms. O salvamento
-das capturas é síncrono e integra o tempo rotulado como `compose`.
-Esse arquivo demonstra o custo de F8, mas não demonstra as quedas sem F8
-descritas pelo usuário.
+O mGBA 0.10.5, disponível no [site oficial](https://mgba.io/downloads.html), foi usado como referência independente. A ROM e o save carregados nos dois programas eram os mesmos arquivos locais do usuário; os saves tinham SHA-256 idêntico. Nenhuma ROM, imagem do jogo, save ou dump de RAM foi incluído no repositório.
 
-O runtime compilado nesta branch foi executado localmente com a ROM do usuário,
-sem copiar ROM ou save e usando vídeo e áudio dummy. O renderizador SDL foi
-`software`. A execução ficou em 59,7 FPS, com 7 a 8 ms de guest, 0,76 a 0,9
-ms de composição e 2,0 a 2,4 ms de SDL. A nova instrumentação mostrou de
-5 a 7 ms de espera deliberada por quadro. O trabalho medido somou cerca de
-9,9 a 11,5 ms. A tentativa de usar Vulkan offscreen falhou porque a
-implementação instalada não oferece `VK_EXT_headless_surface`. Portanto,
-**Vulkan na cena lenta ainda não foi reproduzido localmente**.
+## Diferencial de progresso do jogo
 
-## Limite de quadros e custo dos sprites
+Na partida ativa do mGBA, cinco amostras de RAM separadas por 30 quadros revelaram dois contadores que avançaram exatamente 30 unidades em cada intervalo. Um deles acompanhava o progresso da lógica; o outro acompanhava o relógio de quadros. Uma leitura temporária desses contadores foi adicionada apenas ao executável de diagnóstico da recompilação. A leitura foi removida do código final.
 
-`tests/boot_prefix.cpp` usa um período de 16.742.706 ns por quadro,
-correspondente a aproximadamente 59,7275 FPS. A espera faz parte da
-sincronização de jogo, vídeo e áudio. O intervalo entre quadros inclui essa
-espera e não mede sozinho o custo de processamento. A instrumentação agora
-acrescenta `pacing` e `work` ao log, preservando `guest`, `compose` e `SDL`.
+| Condição observada | Atualizações da lógica em 120 quadros apresentados | Avanço do relógio de quadros | FPS apresentado |
+| --- | ---: | ---: | ---: |
+| Base, primeira fase com sprites próximos | 65 a 80 | 119 | ~59,7 |
+| Variante diagnóstica, mesma região e save | 119 | 119 | ~59,7 |
 
-Um benchmark sintético compilou a fonte original do pacote e a fonte da branch
-com o mesmo MSVC Release. Cada cenário mediu 256 quadros após aquecimento.
-Os resultados variaram entre três pares de execuções.
+Na base, o intervalo de 65 a 80 atualizações por 120 quadros corresponde a aproximadamente 32–40 atualizações de jogo por segundo, coerente com a sensação relatada. Em uma janela da base com 65 atualizações, o p95 foi 16,75 ms, nenhum quadro excedeu 20 ms, e o trabalho `guest + compose + SDL` ficou em 6,35 ms por quadro. Na variante, janelas com 119 atualizações tiveram trabalho típico de 8–9 ms por quadro, ainda abaixo do período de 16,74 ms. O usuário jogou a variante na primeira fase e confirmou que a desaceleração desapareceu.
 
-| Cena sintética | Fonte original, média por quadro | Branch atual, média por quadro |
-| --- | ---: | ---: |
-| Nenhum OBJ | 4 a 6 µs | 4 a 7 µs |
-| 128 OBJ de 8×8 | 61 a 87 µs | 79 a 104 µs |
-| 128 OBJ de 16×16 | 289 a 366 µs | 322 a 359 µs |
-| 128 OBJ de 64×64 | 1,59 a 1,68 ms | 1,40 a 1,72 ms |
+As rotas até a fase foram feitas manualmente. Não há ainda uma sequência de entradas automatizada que alinhe exatamente o mesmo quadro do mGBA e da recompilação. A comparação confirma o mecanismo da desaceleração na recompilação e a resposta ao ajuste de relógio, mas não certifica fidelidade ciclo a ciclo nem todos os trechos do jogo.
 
-Esses cenários não incluem a carga real de CPU do jogo, a apresentação Vulkan
-ou o estado visual relatado. A variação entre execuções impede atribuir uma
-regressão ao tratamento de OBJ da branch. Nos dados disponíveis, o tempo
-`guest` supera o tempo de composição dos sprites. O laço do runtime prepara e
-despacha uma entrada por instrução guest e avança eventos de hardware após
-cada operação. Otimizar esse caminho requer testes diferenciais de CPU,
-interrupções e temporização antes de alterar a granularidade de execução.
+## Causa e mudança
 
-O benchmark versionado pode ser compilado no Windows a partir da raiz da fonte.
-Para comparar com a fonte-base, repita os comandos em uma extração isolada do
-pacote original, apontando `MQ3_SOURCE_ROOT` para ela.
+O laço em `tests/boot_prefix.cpp` atribuía quatro ciclos a toda instrução guest e apresentava um quadro após 70.224 operações. Com mais trabalho de jogo por VBlank, esse orçamento podia terminar antes da atualização da lógica, embora a apresentação continuasse regular. O relógio fixo de quatro ciclos era explicitamente provisório no código; ele não modelava ciclos de instrução e esperas de barramento.
 
-```powershell
-$source = (Resolve-Path .).Path.Replace('\', '/')
-cmake -S tools/video-benchmark -B build-sprite-benchmark -G "Visual Studio 17 2022" -A x64 "-DMQ3_SOURCE_ROOT=$source"
-cmake --build build-sprite-benchmark --config Release --target sprite_benchmark
-& build-sprite-benchmark/Release/sprite_benchmark.exe
-```
+A mudança usa dois ciclos nominais por operação e 140.448 operações por quadro, preservando os 280.896 ciclos do período GBA e a cadência SDL de aproximadamente 59,7275 FPS. Isso é uma correção genérica do orçamento de CPU da recompilação, sem regras por fase, sprite, endereço ou personagem. A documentação do [mGBA sobre contagem de ciclos](https://mgba.io/2015/06/27/cycle-counting-prefetch/) explica por que instruções ARM/Thumb, acesso à memória, waitstates e prefetch têm custos variáveis. Dois ciclos continuam sendo uma aproximação; um modelo fiel de CPU e barramento permanece trabalho futuro.
 
-O SHA-256 da DLL compilada com a nova instrumentação é
-`16800A88F036D9906E4D8E9FB24901C77378E3B4EAB24531CAF880870D6D0545`.
+O log de vídeo agora registra p95, p99 e quantos quadros excederam 20 e 25 ms por janela. Esses campos ajudam a separar travadas de apresentação de desaceleração da lógica. O mecanismo de F8, áudio, controles e composição gráfica não foi alterado nesta correção.
 
-## Próxima verificação
+## Verificação
 
-Obter um log novo de uma sessão Vulkan em que ocorra a queda sem F8. O log
-deve mostrar se os quadros lentos se concentram em `guest`, `compose` ou
-`SDL`. Reproduzir a mesma cena e sequência de entradas na recompilação e no
-mGBA, com escala, sincronização e medição equivalentes. Só aplicar uma
-otimização após confirmar o componente responsável e registrar o resultado
-antes e depois.
+No Windows x64, a compilação MSVC Release terminou sem erro com `cmake --build build-baseline --config Release --parallel 8`. Em seguida, `ctest --test-dir build-baseline -C Release --output-on-failure` passou nos 33 testes, inclusive o diferencial gráfico sintético. A variante foi executada localmente com SDL Vulkan e áudio ativo na primeira fase. A DLL final, já sem a leitura temporária de RAM, também iniciou em Vulkan: após um pico isolado de 51,94 ms na primeira janela, as seis janelas seguintes ficaram em ~59,73 FPS e não tiveram quadros acima de 20 ms. O SHA-256 dessa DLL é `695E413A1B89D40BB7FE6603AA0DAFCEC739B24B5755BD81ACF93E33B6CEE87F`.
+
+O benchmark sintético de composição de OBJ da investigação anterior não apontou a causa desta desaceleração: mesmo com 128 OBJ de 64×64, a composição ficou em torno de 1,4–1,7 ms por quadro. A causa observada foi a relação entre operações guest e relógio emulado, não o custo de desenhar sprites no host.
+
+## Limites e próximos testes
+
+- Repetir uma sequência fixa de entradas e comparar estados de CPU, RAM, vídeo e áudio com o mGBA em pontos definidos.
+- Substituir o custo nominal por temporização de instrução ARM/Thumb, acesso ao barramento, waitstates e prefetch, com casos sintéticos diferenciais.
+- Verificar visualmente sprite e pilar, áudio, controles, save e outros estágios na DLL final. Os 33 testes não cobrem uma partida completa nem comprovam a correção das divergências gráficas ainda relatadas.
+
+Não foi criada release nem alterada a visibilidade do repositório.
