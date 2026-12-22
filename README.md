@@ -8,7 +8,7 @@ Baixe `MQ3-Recomp-Setup-v0.1.1.exe` em [Releases](https://github.com/Willem525/m
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 
-Em **Vídeo**, escolha o tamanho da janela, o antialiasing (**Nenhum**, **2x** ou **4x**) e o renderizador. As opções de antialiasing usam um filtro de bordas para arte em pixels. Para usá-las com uma compilação anterior à versão interna 0.78.41, clique em **Recompilar**.
+Em **Vídeo**, escolha o tamanho da janela, o antialiasing (**Nenhum**, **2x** ou **4x**) e o renderizador. As opções de antialiasing usam um filtro de bordas para arte em pixels.
 
 Durante o jogo, pressione **ESC** para abrir o menu de pausa. Nele você pode continuar, ajustar o volume, reiniciar o jogo ou sair para a área de trabalho. Reiniciar e sair exigem confirmação.
 
@@ -16,7 +16,7 @@ Durante o jogo, pressione **ESC** para abrir o menu de pausa. Nele você pode co
 
 O botão **Atualizar** consulta a API pública de Releases do GitHub por HTTPS, baixa a versão superior do asset `mq3r-vVERSÃO.exe`, confere o tamanho e o SHA-256 informado pela API, fecha a instância atual, preserva uma cópia do executável anterior ao lado dele e reinicia a nova versão. O atalho continua apontando para o launcher instalado. Não exige GitHub CLI, conta ou token.
 
-Instalações da RC anterior ainda usam o mecanismo antigo para obter versões estáveis; também é possível baixá-las diretamente em Releases. A partir da 0.1.0, o botão usa apenas HTTPS. O jogo já recompilado e o save permanecem na pasta de destino selecionada. A versão 0.1.1 requer **Recompilar** uma vez para instalar o runtime 0.78.42, que recupera automaticamente o lock do save após um encerramento inesperado.
+Instalações da RC anterior ainda usam o mecanismo antigo para obter versões estáveis; também é possível baixá-las diretamente em Releases. A partir da 0.1.0, o botão usa apenas HTTPS. O jogo já recompilado e o save permanecem na pasta de destino selecionada. Após atualizar para a versão 0.1.1, clique em **Recompilar** uma vez. A nova compilação recupera automaticamente o lock do save após um encerramento inesperado.
 
 ## Aviso de independência
 

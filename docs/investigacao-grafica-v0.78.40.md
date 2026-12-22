@@ -6,8 +6,8 @@ A fonte foi recebida no pacote `MagicalQuest3-Recomp-v0.78.40-fonte.zip`, com
 SHA-256 `CC9882A69AE208283C4227C5A7EF1D63F3A98D409508948DBDCF436227D1B79C`.
 `CMakeLists.txt`, `launcher/main_windows.go` e `launcher/runtime_windows.go`
 identificam a versão interna 0.78.40. O README da distribuição foi preservado.
-O README do pacote foi importado como `README-fonte-v0.78.40.md`. O texto desse
-README ainda menciona versões 0.77.x e não foi usado para definir a versão.
+O README recebido com o pacote mencionava versões 0.77.x e não foi usado para
+definir a versão. Após a auditoria, ele foi retirado da árvore publicada.
 
 A importação começou do commit `10ebe7d99d7df0772d280a8e9c73c193f0a0ee7e`
 em uma branch separada. O commit `69c6e38` registra a fonte-base e o commit

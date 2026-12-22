@@ -8,7 +8,7 @@ Download `MQ3-Recomp-Setup-v0.1.1.exe` from [Releases](https://github.com/Willem
 
 Building requires Visual Studio Build Tools with x64 MSVC and the Windows SDK. The launcher includes CMake and SDL3. Each player supplies their own ROM.
 
-Under **Video**, choose the window size, antialiasing (**None**, **2x**, or **4x**), and renderer. The antialiasing options use an edge filter for pixel art. If your existing game build predates internal runtime version 0.78.41, click **Rebuild** before using them.
+Under **Video**, choose the window size, antialiasing (**None**, **2x**, or **4x**), and renderer. The antialiasing options use an edge filter for pixel art.
 
 During gameplay, press **ESC** to open the pause menu. You can resume, adjust the volume, restart the game, or exit to the desktop. Restarting and exiting require confirmation.
 
@@ -16,7 +16,7 @@ During gameplay, press **ESC** to open the pause menu. You can resume, adjust th
 
 The **Update** button checks the public GitHub Releases API over HTTPS, downloads a newer `mq3r-vVERSION.exe` asset, verifies its size and SHA-256 against the API metadata, keeps a recovery copy of the previous launcher beside it, and restarts. The desktop shortcut continues to point to the installed launcher. GitHub CLI, an account, and a token are not required.
 
-Older release candidate launchers still use their previous update mechanism to reach stable versions. You can also download them directly from Releases. Starting with 0.1.0, the button uses HTTPS only. Your built game and save remain in the selected output folder. Version 0.1.1 requires **Rebuild** once to install runtime 0.78.42, which automatically recovers the save lock after an unexpected exit.
+Older release candidate launchers still use their previous update mechanism to reach stable versions. You can also download them directly from Releases. Starting with 0.1.0, the button uses HTTPS only. Your built game and save remain in the selected output folder. After updating to version 0.1.1, click **Rebuild** once. The new build automatically recovers the save lock after an unexpected exit.
 
 ## Independence notice
 
