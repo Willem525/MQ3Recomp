@@ -87,10 +87,44 @@ O SHA-256 da DLL `mq3_boot_window.dll` compilada após a mudança é
 O SHA-256 do executável do teste diferencial é
 `5C3C6972DE3BDB3C8F6CB11FC380A72044B58BCF5318F780E0887A6FE4B49DB0`.
 
-## Próxima investigação
+## Comparação local do pilar na primeira fase
 
-Reproduzir a cena relatada no runtime 0.78.40 e no mGBA com a mesma ROM local,
-save, sequência de entradas e quadro de comparação. Comparar os registradores,
-OAM, paleta e VRAM localmente, começando pelo primeiro pixel divergente. Criar
-um caso sintético reduzido da causa confirmada antes de outra mudança no
-runtime. Nenhum dado proprietário deve entrar nos testes versionados.
+O usuário posicionou o executável fornecido da recompilação 0.78.40 e o mGBA
+0.10.5 no mesmo setor da primeira fase. O mGBA salvou um PNG nativo de
+240 × 160 pixels com F12; o executável fornecido salvou uma folha BMP de
+120 quadros com F8. Essas capturas ficaram apenas no computador local e não
+foram adicionadas ao Git. A comparação é entre o executável fornecido e o mGBA;
+ela não mede diretamente a DLL compilada nesta branch.
+
+O cenário no quadro 119 da recompilação está 36 pixels à direita e 2 pixels
+acima do cenário da referência. Depois dessa translação, a região que cobre o
+miolo e as bordas externas visíveis do pilar, `x=135..179`, `y=2..94` na
+referência, coincidiu em **4.185 de 4.185 pixels RGB**. Em uma região central
+menor, `x=141..164`, `y=30..79`, os 120 quadros da folha coincidiram com a
+referência após a mesma translação. O jogador e o HUD foram excluídos, pois
+estavam em fases e posições diferentes. A comparação não cobre outros setores
+ou movimentos de câmera.
+
+Um teste diferencial reutilizável foi adicionado em `tools/frame-diff.py`. Ele
+aceita dois quadros nativos, ou uma folha de quadros como candidata, e informa
+a contagem exata de pixels e o erro RGB médio. Exige Pillow. Exemplo com
+arquivos locais não versionados:
+
+```powershell
+python tools/frame-diff.py referencia.png recomp.bmp --frame-index 119 --roi 135 2 45 93 --dx 36 --dy -2 --require-exact
+```
+
+Na captura inspecionada, a textura do pilar não apresentou deslocamento nos
+pixels nativos. A janela do mGBA exibia o jogo em 480 × 320 (2×), e a da
+recompilação em 1440 × 960 (6×). Ambas têm proporção 3:2; a ampliação maior,
+com `SDL_SCALEMODE_NEAREST` na recompilação, evidencia os degraus dos pixels e
+é compatível com a impressão de borda menos lisa. O filtro usado pelo mGBA na
+janela não foi isolado nesta medição. Não há base para alterar o rasterizador
+do pilar a partir desta captura.
+
+O usuário informou, após inspecionar as duas janelas, que já não vê diferença
+no sprite do Mickey. Caso o pilar apresente uma divergência em outra cena ou
+durante o movimento da câmera, será necessário capturar o quadro específico e
+comparar primeiro os pixels nativos, depois os registradores, OAM, paleta e
+VRAM do primeiro ponto divergente. Um eventual defeito confirmado deverá gerar
+um caso sintético reduzido antes de outra alteração no runtime.
