@@ -22,7 +22,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var launcherVersion = "0.1.0-rc"
+var launcherVersion = "0.1.0"
 
 //go:embed Source.zip
 var source []byte
@@ -103,14 +103,27 @@ func run() error {
 	}
 	rendererSettings := filepath.Join(filepath.Dir(settings), "renderer.txt")
 	scaleSettings := filepath.Join(filepath.Dir(settings), "window-scale-720.txt")
+	filterSettings := filepath.Join(filepath.Dir(settings), "antialiasing.txt")
 	bindingsPath := filepath.Join(filepath.Dir(settings), "controls.json")
 	bindings := loadBindings(bindingsPath)
 	active := loadInstallation(settings)
 	var window *walk.MainWindow
+	var header *walk.CustomWidget
 	var rom, destination *walk.LineEdit
 	var romField, destinationField *walk.Composite
 	var rendererButtons [2]*walk.CustomWidget
 	var scaleButtons [3]*walk.CustomWidget
+	var filterButtons [3]*walk.CustomWidget
+	filterModes := [...]string{"1", "2", "4"}
+	filterMode := filterModes[0]
+	if data, err := os.ReadFile(filterSettings); err == nil {
+		for _, mode := range filterModes {
+			if strings.TrimSpace(string(data)) == mode {
+				filterMode = mode
+				break
+			}
+		}
+	}
 	windowModes := []string{"1", "2", "fullscreen"}
 	windowMode := windowModes[0]
 	if data, err := os.ReadFile(scaleSettings); err == nil {
@@ -141,12 +154,21 @@ func run() error {
 	}
 	showError := func(err error) { walk.MsgBox(window, "mq3r", err.Error(), walk.MsgBoxIconError) }
 	fullscreenUpdateRequired := tr("Recompile o jogo para usar Tela cheia sem bordas.")
+	filterUpdateRequired := tr("Recompile o jogo para usar antialiasing.")
 	fullscreenAvailable := func(installed installation) bool {
 		if windowMode != "fullscreen" {
 			return true
 		}
 		version, ok := versionParts(installed.Runtime)
 		minimum := [3]uint64{0, 78, 7}
+		return ok && slices.Compare(version[:], minimum[:]) >= 0
+	}
+	filterAvailable := func(installed installation) bool {
+		if filterMode == "1" {
+			return true
+		}
+		version, ok := versionParts(installed.Runtime)
+		minimum := [3]uint64{0, 78, 41}
 		return ok && slices.Compare(version[:], minimum[:]) >= 0
 	}
 	refresh := func() {
@@ -162,20 +184,26 @@ func run() error {
 			button.SetEnabled(!action)
 			_ = button.Invalidate()
 		}
+		for _, button := range filterButtons {
+			button.SetEnabled(!action)
+			_ = button.Invalidate()
+		}
 		chooseROM.SetEnabled(!action)
 		chooseFolder.SetEnabled(!action)
 		rom.SetReadOnly(action)
 		destination.SetReadOnly(action)
 		installed := findBuild(strings.TrimSpace(destination.Text()), active)
-		ready := installed.Executable != "" && fullscreenAvailable(installed)
+		ready := installed.Executable != "" && fullscreenAvailable(installed) && filterAvailable(installed)
 		romReady := ready && verifyROM(strings.TrimSpace(rom.Text())) == nil
 		play.SetEnabled(!action && romReady)
 		romRequired := tr("Compilação encontrada. Selecione uma ROM de GBA compatível.")
 		if !action && installed.Executable != "" && !fullscreenAvailable(installed) {
 			status.SetText(fullscreenUpdateRequired)
+		} else if !action && installed.Executable != "" && !filterAvailable(installed) {
+			status.SetText(filterUpdateRequired)
 		} else if !action && ready && !romReady {
 			status.SetText(romRequired)
-		} else if status.Text() == fullscreenUpdateRequired || status.Text() == romRequired {
+		} else if status.Text() == fullscreenUpdateRequired || status.Text() == filterUpdateRequired || status.Text() == romRequired {
 			if romReady {
 				status.SetText(tr("Compilação existente pronta. Clique em Jogar."))
 			} else {
@@ -289,6 +317,10 @@ func run() error {
 			showError(fmt.Errorf("%s", fullscreenUpdateRequired))
 			return
 		}
+		if !filterAvailable(selected) {
+			showError(fmt.Errorf("%s", filterUpdateRequired))
+			return
+		}
 		selected.Rom = romPath
 		if err := saveInstallation(settings, selected); err != nil {
 			showError(err)
@@ -327,6 +359,7 @@ func run() error {
 		cmd.Dir = root
 		cmd.Stdout, cmd.Stderr = file, file
 		cmd.Env = append(cmd.Environ(), "SDL_RENDER_DRIVER="+drivers[rendererIndex], "MQ3_WINDOW_ICON="+icon.Name(), "MQ3_WINDOW_MODE="+windowMode,
+			"MQ3_ANTIALIASING="+filterMode,
 			"MQ3_KEY_BINDINGS="+encodeBindings(bindings.Keyboard), "MQ3_PAD_BINDINGS="+encodeBindings(bindings.Gamepad))
 		fmt.Fprintln(file, tr("Runtime iniciado:"), game)
 		if err := cmd.Start(); err != nil {
@@ -519,6 +552,23 @@ func run() error {
 				refresh()
 			}))
 	}
+	var filterChoices []Widget
+	for index, label := range []string{tr("Nenhum"), "2x", "4x"} {
+		mode := filterModes[index]
+		filterChoices = append(filterChoices, themedButton(&filterButtons[index], label, false,
+			func() bool { return filterMode == mode }, func() {
+				if err := os.MkdirAll(filepath.Dir(filterSettings), 0700); err != nil {
+					showError(err)
+					return
+				}
+				if err := os.WriteFile(filterSettings, []byte(mode), 0600); err != nil {
+					showError(err)
+					return
+				}
+				filterMode = mode
+				refresh()
+			}))
+	}
 	coverImage, err := jpeg.Decode(bytes.NewReader(gameCover))
 	if err != nil {
 		return fmt.Errorf(tr("carregar capa: %w"), err)
@@ -621,6 +671,8 @@ func run() error {
 	videoSection := framedSection(nil, tr("Vídeo"), 0, []Widget{
 		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("Escala da janela")},
 		Composite{MaxSize: Size{Height: themeButtonHeight}, Background: surface(plum), Layout: HBox{MarginsZero: true, Spacing: 6}, Children: scaleChoices},
+		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("Antialiasing")},
+		Composite{MaxSize: Size{Height: themeButtonHeight}, Background: surface(plum), Layout: HBox{MarginsZero: true, Spacing: 6}, Children: filterChoices},
 		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("Renderizador")},
 		Composite{MaxSize: Size{Height: themeButtonHeight}, Background: surface(plum), Layout: HBox{MarginsZero: true, Spacing: 6}, Children: rendererChoices},
 		VSpacer{},
@@ -676,7 +728,7 @@ func run() error {
 		Children: []Widget{
 			Composite{MinSize: Size{Height: themeHeaderHeight}, MaxSize: Size{Height: themeHeaderHeight},
 				Background: surface(plum), Layout: launcherPathLayout{strip: headerStrip},
-				Children: []Widget{themeHeader(), logsButton, clearButton, languageIcon}},
+				Children: []Widget{themeHeader(&header), logsButton, clearButton, languageIcon}},
 
 			Composite{Background: surface(plum), StretchFactor: 1, Layout: launcherPathLayout{strip: bodyStrip}, Children: []Widget{
 				requirements,
@@ -758,8 +810,26 @@ func run() error {
 	}
 	refresh()
 	window.Show()
+	animationDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(50 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-animationDone:
+				return
+			case <-ticker.C:
+				phase := time.Since(headerAnimationStart).Milliseconds() % 7000
+				if phase < 350 || phase >= 1700 {
+					continue
+				}
+				window.Synchronize(func() { _ = header.Invalidate() })
+			}
+		}
+	}()
 	checkRequirements(false)
 	window.Run()
+	close(animationDone)
 	cancelCapture()
 	captures.Wait()
 	if restartExecutable == "" {

@@ -1,12 +1,74 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
+
+func TestPublicReleaseDownload(t *testing.T) {
+	content := []byte("synthetic launcher update")
+	digest := sha256.Sum256(content)
+	asset := updateAsset{Name: "mq3r-v0.1.0.exe", Size: int64(len(content)),
+		Digest: "sha256:" + hex.EncodeToString(digest[:])}
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/releases":
+			if request.Header.Get("Accept") != "application/vnd.github+json" {
+				t.Errorf("missing GitHub API accept header")
+			}
+			writer.Write([]byte(`[{"tag_name":"v0.1.0","assets":[{"name":"mq3r-v0.1.0.exe","digest":"` +
+				asset.Digest + `","size":` + strconv.Itoa(len(content)) + `}]}]`))
+		case "/asset":
+			writer.Write(content)
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	data, err := releaseList(context.Background(), server.Client(), server.URL+"/releases")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, selected, err := selectUpdate(data, "0.1.0-rc")
+	if err != nil || release == nil || selected == nil || release.TagName != "v0.1.0" {
+		t.Fatalf("public stable update not selected: release=%+v asset=%+v err=%v", release, selected, err)
+	}
+	url, err := releaseDownloadURL(*release, *selected)
+	if err != nil || url != "https://github.com/Willem525/magicalquest3gbar/releases/download/v0.1.0/mq3r-v0.1.0.exe" {
+		t.Fatalf("unexpected download URL: %s, %v", url, err)
+	}
+	path := filepath.Join(t.TempDir(), selected.Name)
+	if err := downloadRelease(context.Background(), server.Client(), server.URL+"/asset", path, *selected); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != string(content) {
+		t.Fatalf("downloaded content = %q, %v", got, err)
+	}
+}
+
+func TestPublicDownloadRejectsWrongDigest(t *testing.T) {
+	content := []byte("synthetic launcher update")
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Write(content)
+	}))
+	defer server.Close()
+	path := filepath.Join(t.TempDir(), "update.exe")
+	asset := updateAsset{Size: int64(len(content)), Digest: "sha256:" + hex.EncodeToString(make([]byte, 32))}
+	if err := downloadRelease(context.Background(), server.Client(), server.URL, path, asset); err == nil {
+		t.Fatal("invalid download digest accepted")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("invalid download remained on disk: %v", err)
+	}
+}
 
 func TestDistributionOrder(t *testing.T) {
 	cases := []struct {

@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +25,8 @@ import (
 const (
 	updateRepository = "Willem525/magicalquest3gbar"
 	updateWorkerFlag = "--mq3-apply-update"
+	maxReleaseBytes  = 2 << 20
+	maxUpdateBytes   = 256 << 20
 )
 
 var distributionVersion = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-rc(?:\.(\d+))?)?$`)
@@ -111,26 +115,90 @@ func validDigest(digest string) bool {
 	return err == nil
 }
 
-func githubCLI(ctx context.Context, args ...string) ([]byte, error) {
-	gh, err := exec.LookPath("gh")
+func releaseList(ctx context.Context, client *http.Client, endpoint string) ([]byte, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, errors.New(tr("Instale GitHub CLI e execute gh auth login para acessar as releases privadas."))
+		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, gh, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
-	output, err := cmd.CombinedOutput()
+	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	request.Header.Set("User-Agent", "mq3r-updater")
+	response, err := client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("GitHub CLI: %w: %s", err, strings.TrimSpace(string(output)))
+		return nil, err
 	}
-	return output, nil
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GitHub Releases: HTTP %d", response.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxReleaseBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxReleaseBytes {
+		return nil, errors.New("lista de releases excede o limite")
+	}
+	return data, nil
 }
 
 func findUpdate(ctx context.Context, current string) (*updateRelease, *updateAsset, error) {
-	data, err := githubCLI(ctx, "api", "repos/"+updateRepository+"/releases?per_page=30")
+	data, err := releaseList(ctx, http.DefaultClient,
+		"https://api.github.com/repos/"+updateRepository+"/releases?per_page=30")
 	if err != nil {
 		return nil, nil, err
 	}
 	return selectUpdate(data, current)
+}
+
+func releaseDownloadURL(release updateRelease, asset updateAsset) (string, error) {
+	if _, ok := versionKey(release.TagName); !ok || asset.Name != "mq3r-"+release.TagName+".exe" ||
+		!validDigest(asset.Digest) || asset.Size <= 0 || asset.Size > maxUpdateBytes {
+		return "", errors.New("asset de atualização inválido")
+	}
+	return "https://github.com/" + updateRepository + "/releases/download/" +
+		url.PathEscape(release.TagName) + "/" + url.PathEscape(asset.Name), nil
+}
+
+func downloadRelease(ctx context.Context, client *http.Client, endpoint, path string, asset updateAsset) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("User-Agent", "mq3r-updater")
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("GitHub Releases: HTTP %d", response.StatusCode)
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	complete := false
+	defer func() {
+		if !complete {
+			_ = os.Remove(path)
+		}
+	}()
+	size, copyErr := io.Copy(file, io.LimitReader(response.Body, asset.Size+1))
+	closeErr := file.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if size != asset.Size {
+		return errors.New(tr("O arquivo baixado não corresponde ao SHA-256 da release."))
+	}
+	if err := verifyFile(path, asset); err != nil {
+		return err
+	}
+	complete = true
+	return nil
 }
 
 func verifyFile(path string, asset updateAsset) error {
@@ -151,6 +219,10 @@ func verifyFile(path string, asset updateAsset) error {
 }
 
 func stageUpdate(ctx context.Context, release updateRelease, asset updateAsset) (string, error) {
+	endpoint, err := releaseDownloadURL(release, asset)
+	if err != nil {
+		return "", err
+	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
@@ -164,13 +236,9 @@ func stageUpdate(ctx context.Context, release updateRelease, asset updateAsset) 
 	if err != nil {
 		return "", err
 	}
-	_, err = githubCLI(ctx, "release", "download", release.TagName, "--repo", updateRepository,
-		"--pattern", asset.Name, "--dir", dir)
-	if err != nil {
-		return "", err
-	}
 	path := filepath.Join(dir, asset.Name)
-	if err := verifyFile(path, asset); err != nil {
+	if err := downloadRelease(ctx, http.DefaultClient, endpoint, path, asset); err != nil {
+		_ = os.Remove(dir)
 		return "", err
 	}
 	return path, nil

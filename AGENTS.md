@@ -8,7 +8,7 @@ Instruções permanentes para o Codex e demais agentes que trabalhem neste repos
 - Preservar C++20, MSVC/Visual Studio Build Tools, Windows SDK, CMake, Ninja e SDL3; preservar os backends gráficos e as dependências existentes salvo decisão explícita.
 - A ROM BMQE compatível deve ser fornecida localmente pelo usuário. Não incluir ROM, BIOS, assets, sprites, mapas, áudio, código derivado do jogo ou outros materiais proprietários no Git, nas releases ou nos artefatos compartilhados. Não recriar conteúdo visual específico do jogo. Usar dados sintéticos de teste para validar o hardware e o tradutor.
 - Manter o aviso de independência em relação à Nintendo, à Capcom e à Disney.
-- Não publicar releases, tags de distribuição, modificar a visibilidade do repositório, reescrever histórico nem alterar permissões sem autorização específica. Manter o repositório privado.
+- Não publicar releases, tags de distribuição, modificar a visibilidade do repositório, reescrever histórico nem alterar permissões sem autorização específica. Em 22/12/2026, o usuário autorizou tornar o repositório público e publicar a versão 0.1.0 após validação.
 
 ## 2. Estado inicial verificado (21/12/2026)
 

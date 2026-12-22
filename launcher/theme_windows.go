@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/lxn/walk"
@@ -16,15 +17,17 @@ import (
 )
 
 var (
-	plum          = walk.RGB(35, 21, 39)
-	panel         = walk.RGB(73, 37, 74)
-	field         = walk.RGB(54, 30, 58)
-	cream         = walk.RGB(255, 244, 212)
+	plum          = walk.RGB(27, 19, 39)
+	panel         = walk.RGB(58, 37, 71)
+	field         = walk.RGB(43, 29, 55)
+	cream         = walk.RGB(252, 240, 218)
 	gold          = walk.RGB(237, 190, 89)
-	brass         = walk.RGB(166, 119, 55)
-	muted         = walk.RGB(192, 165, 187)
-	sectionBorder = walk.RGB(113, 79, 112)
+	brass         = walk.RGB(167, 120, 66)
+	muted         = walk.RGB(192, 169, 191)
+	sectionBorder = walk.RGB(105, 76, 112)
 )
+
+var headerAnimationStart = time.Now()
 
 func surface(color walk.Color) SolidColorBrush { return SolidColorBrush{Color: color} }
 
@@ -60,21 +63,63 @@ func paintBackground(widget *walk.CustomWidget, canvas *walk.Canvas, bounds walk
 	return fill(canvas, bounds, plum)
 }
 
-func themeHeader() CustomWidget {
-	var widget *walk.CustomWidget
+func themeHeader(slot **walk.CustomWidget) CustomWidget {
 	return CustomWidget{
-		AssignTo: &widget, MinSize: Size{Height: themeHeaderHeight}, MaxSize: Size{Height: themeHeaderHeight},
+		AssignTo: slot, MinSize: Size{Height: themeHeaderHeight}, MaxSize: Size{Height: themeHeaderHeight},
 		Accessibility: Accessibility{Name: "MagicalQuest3 Recomp"},
-		Font:          Font{Family: "Gabriola", PointSize: 36, Bold: true}, PaintMode: PaintBuffered, InvalidatesOnResize: true,
+		Font:          Font{Family: "Gabriola", PointSize: 34, Bold: true}, PaintMode: PaintBuffered, InvalidatesOnResize: true,
 		PaintPixels: func(canvas *walk.Canvas, _ walk.Rectangle) error {
+			widget := *slot
 			bounds := widget.ClientBoundsPixels()
 			if err := paintBackground(widget, canvas, bounds); err != nil {
 				return err
 			}
-			// Gabriola's descender space makes centered text look low in this band.
-			bounds.Y -= widget.IntFrom96DPI(9)
-			return canvas.DrawTextPixels("MagicalQuest3 Recomp", widget.Font(), gold, bounds,
-				walk.TextCenter|walk.TextVCenter|walk.TextSingleLine)
+			const title = "MagicalQuest3 Recomp"
+			const centered = walk.TextCenter | walk.TextVCenter | walk.TextSingleLine
+			textBounds := bounds
+			textBounds.Y -= widget.IntFrom96DPI(16)
+			if err := canvas.DrawTextPixels(title, widget.Font(), gold, textBounds, centered); err != nil {
+				return err
+			}
+			measured, _, err := canvas.MeasureTextPixels(title, widget.Font(), textBounds, walk.TextSingleLine)
+			if err != nil {
+				return err
+			}
+			elapsed := time.Since(headerAnimationStart).Milliseconds() % 7000
+			if elapsed >= 350 && elapsed < 1700 {
+				start := (bounds.Width - measured.Width) / 2
+				travel := float64(elapsed-350) / 1350 * float64(measured.Width)
+				for i := 0; i < len(title); i++ {
+					prefix, _, err := canvas.MeasureTextPixels(title[:i], widget.Font(), textBounds, walk.TextSingleLine)
+					if err != nil {
+						return err
+					}
+					next, _, err := canvas.MeasureTextPixels(title[:i+1], widget.Font(), textBounds, walk.TextSingleLine)
+					if err != nil {
+						return err
+					}
+					center := float64(prefix.Width+next.Width) / 2
+					strength := max(0.0, 1.0-math.Abs(center-travel)/float64(widget.IntFrom96DPI(46)))
+					if strength <= 0 || title[i] == ' ' {
+						continue
+					}
+					shine := walk.RGB(uint8(float64(gold.R())+strength*11),
+						uint8(float64(gold.G())+strength*34), uint8(float64(gold.B())+strength*55))
+					if err := canvas.DrawTextPixels(title[i:i+1], widget.Font(), shine,
+						walk.Rectangle{X: start + prefix.Width, Y: textBounds.Y,
+							Width: next.Width - prefix.Width + widget.IntFrom96DPI(5), Height: textBounds.Height},
+						walk.TextVCenter|walk.TextSingleLine); err != nil {
+						return err
+					}
+				}
+			}
+			accentY := bounds.Height - widget.IntFrom96DPI(5)
+			accentWidth := min(measured.Width, widget.IntFrom96DPI(180))
+			if err := fill(canvas, walk.Rectangle{X: (bounds.Width - accentWidth) / 2, Y: accentY,
+				Width: accentWidth, Height: widget.IntFrom96DPI(1)}, brass); err != nil {
+				return err
+			}
+			return nil
 		},
 	}
 }

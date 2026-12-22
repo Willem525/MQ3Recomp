@@ -48,12 +48,20 @@ parser.add_argument("--rsrc", default="rsrc", help="path to the Windows resource
 parser.add_argument("--cmake-wheel", type=Path, required=True,
                     help="CMake 4.2.3 Windows x64 wheel from PyPI")
 parser.add_argument("--public-version", help="distribution version, for example 0.1.0-rc")
+parser.add_argument("--cover", type=Path, help="local JPEG cover for the launcher")
+parser.add_argument("--game-icon", type=Path, help="local BMP game window icon")
+parser.add_argument("--launcher-icon", type=Path, help="local ICO launcher icon")
+parser.add_argument("--console", action="store_true", help="keep a console for diagnosing startup")
 args = parser.parse_args()
-linker_flags = "-H=windowsgui -s -w"
+linker_flags = "-s -w" if args.console else "-H=windowsgui -s -w"
 if args.public_version:
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-rc(?:\.[0-9]+)?)?", args.public_version):
         parser.error("use a version such as 0.1.0-rc or 0.1.0")
     linker_flags += f" -X main.launcherVersion={args.public_version}"
+    if args.public_version != "0.1.0-rc" and not all(
+        (args.cover, args.game_icon, args.launcher_icon)
+    ):
+        parser.error("this version requires --cover, --game-icon and --launcher-icon")
 if args.cmake_wheel.name != "cmake-4.2.3-py3-none-win_amd64.whl":
     parser.error("use cmake-4.2.3-py3-none-win_amd64.whl")
 root = Path(__file__).resolve().parents[1]
@@ -69,8 +77,15 @@ if rsrc is None:
 with tempfile.TemporaryDirectory(prefix="mq3r-package-") as temporary:
     work = Path(temporary)
     make_branding(work)
+    for source_path, target_name in ((args.cover, "cover.jpg"),
+                                     (args.game_icon, "default.bmp"),
+                                     (args.launcher_icon, "launcher.ico")):
+        if source_path is not None:
+            if not source_path.is_file():
+                parser.error(f"local image not found: {source_path}")
+            shutil.copyfile(source_path, work / target_name)
     with ZipFile(work / "Source.zip", "w", ZIP_DEFLATED) as archive:
-        for name in ("CMakeLists.txt", "README.md"):
+        for name in ("CMakeLists.txt", "README.md", "README.en.md"):
             archive.write(root / name, name)
         for folder in ("src", "include", "tests", "vendor", "launcher"):
             for file in sorted((root / folder).rglob("*")):

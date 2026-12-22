@@ -107,6 +107,21 @@ int main(int argc, char** argv) try {
         SDL_free(windows);
         require(got_size && width == 720 * scale && height == 480 * scale, "game window follows the selected scale");
     }
+    for (const char* filter : {"2", "4"}) {
+        require(SDL_setenv_unsafe("MQ3_ANTIALIASING", filter, 1) == 0, "set antialiasing mode");
+        BootWindow window;
+        mq3::cpu::GuestMemory memory;
+        require(window.update(memory), "filtered frame reaches SDL renderer");
+        int count{};
+        auto** windows = SDL_GetWindows(&count);
+        const auto id = windows && count == 1 ? SDL_GetWindowID(windows[0]) : 0u;
+        SDL_free(windows);
+        require(id != 0, "filtered window has an SDL id");
+        push_key(id, SDL_SCANCODE_ESCAPE, true);
+        push_key(id, SDL_SCANCODE_RETURN, true);
+        require(window.update(memory), "filtered frame opens and resumes the pause menu");
+    }
+    require(SDL_setenv_unsafe("MQ3_ANTIALIASING", "", 1) == 0, "restore default filter");
     require(SDL_setenv_unsafe("MQ3_WINDOW_MODE", "fullscreen", 1) == 0, "set fullscreen mode");
     {
         BootWindow window;

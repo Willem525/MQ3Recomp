@@ -2,6 +2,7 @@
 
 #include "guest_memory.hpp"
 #include "pause_menu.hpp"
+#include "pixel_filter.hpp"
 #include "video_capture.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -134,6 +135,9 @@ class BootWindow {
     static constexpr unsigned frame_height = mq3::cpu::GuestMemory::kScreenHeight;
     using Pixels = VideoCapture::Pixels;
     std::unique_ptr<VideoCapture> video_capture_;
+    int filter_scale_ = 1;
+    std::vector<std::uint32_t> filter_intermediate_;
+    std::vector<std::uint32_t> filter_output_;
 
 public:
     explicit BootWindow(bool enable_audio = false) : log_video_(enable_audio) {
@@ -149,6 +153,13 @@ public:
         const std::string_view mode = setting ? setting : "";
         const int scale = mode == "2" ? 2 : 1;
         const bool borderless = mode == "fullscreen";
+        const char* filter_setting = SDL_getenv("MQ3_ANTIALIASING");
+        const std::string_view filter = filter_setting ? filter_setting : "";
+        filter_scale_ = filter == "4" ? 4 : filter == "2" ? 2 : 1;
+        if (filter_scale_ >= 2) {
+            filter_output_.resize(frame_width * frame_height * filter_scale_ * filter_scale_);
+            if (filter_scale_ == 4) filter_intermediate_.resize(frame_width * frame_height * 4);
+        }
         pause_layout_width_ = borderless ? 960 : scale == 2 ? 720 : 480;
         auto* window = SDL_CreateWindow("MagicalQuest3-Recomp", 720 * scale, 480 * scale,
                                         borderless ? SDL_WINDOW_BORDERLESS : SDL_WINDOW_RESIZABLE);
@@ -183,7 +194,7 @@ public:
             std::cout << "SDL renderer: " << (driver ? driver : "unknown") << std::endl;
         }
         texture_.reset(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
-                                         SDL_TEXTUREACCESS_STREAMING, 240, 160));
+                                         SDL_TEXTUREACCESS_STREAMING, 240 * filter_scale_, 160 * filter_scale_));
         if (!texture_ || !SDL_SetTextureScaleMode(texture_.get(), SDL_SCALEMODE_NEAREST) ||
             !SDL_SetRenderLogicalPresentation(renderer, 240, 160, SDL_LOGICAL_PRESENTATION_LETTERBOX))
             throw std::runtime_error(SDL_GetError());
@@ -278,8 +289,17 @@ public:
             video_capture_->record(memory, pixels);
             if (capture_requested) video_capture_->save();
         }
+        const std::uint32_t* display_pixels = pixels.data();
+        if (filter_scale_ == 2) {
+            mq3::video::scale2x(pixels, 240, 160, filter_output_);
+            display_pixels = filter_output_.data();
+        } else if (filter_scale_ == 4) {
+            mq3::video::scale2x(pixels, 240, 160, filter_intermediate_);
+            mq3::video::scale2x(filter_intermediate_, 480, 320, filter_output_);
+            display_pixels = filter_output_.data();
+        }
         const auto present_start = log_video_ ? SDL_GetTicksNS() : 0u;
-        if (!SDL_UpdateTexture(texture_.get(), nullptr, pixels.data(), 240 * 4) ||
+        if (!SDL_UpdateTexture(texture_.get(), nullptr, display_pixels, 240 * filter_scale_ * 4) ||
             !SDL_SetRenderDrawColor(renderer_.get(), 0, 0, 0, 255) ||
             !SDL_RenderClear(renderer_.get()) ||
             !SDL_RenderTexture(renderer_.get(), texture_.get(), nullptr, nullptr) ||
