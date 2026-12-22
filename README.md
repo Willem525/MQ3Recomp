@@ -4,7 +4,7 @@
 
 Launcher 0.1.1 para recompilação local de Magical Quest 3 no Windows x64.
 
-Baixe `MQ3-Recomp-Setup-v0.1.1.exe` em [Releases](https://github.com/Willem525/magicalquest3gbar/releases). O instalador inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
+Baixe `MQ3-Recomp-Setup-v0.1.1.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). O instalador inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 

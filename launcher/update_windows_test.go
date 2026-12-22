@@ -41,7 +41,7 @@ func TestPublicReleaseDownload(t *testing.T) {
 		t.Fatalf("public stable update not selected: release=%+v asset=%+v err=%v", release, selected, err)
 	}
 	url, err := releaseDownloadURL(*release, *selected)
-	if err != nil || url != "https://github.com/Willem525/magicalquest3gbar/releases/download/v0.1.0/mq3r-v0.1.0.exe" {
+	if err != nil || url != "https://github.com/Willem525/MQ3Recomp/releases/download/v0.1.0/mq3r-v0.1.0.exe" {
 		t.Fatalf("unexpected download URL: %s, %v", url, err)
 	}
 	path := filepath.Join(t.TempDir(), selected.Name)

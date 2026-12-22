@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	updateRepository = "Willem525/magicalquest3gbar"
+	updateRepository = "Willem525/MQ3Recomp"
 	updateWorkerFlag = "--mq3-apply-update"
 	maxReleaseBytes  = 2 << 20
 	maxUpdateBytes   = 256 << 20
