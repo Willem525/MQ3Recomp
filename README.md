@@ -1,4 +1,4 @@
-# MagicalQuest3 Recomp
+# MagicalQuest3 Recomp - GBA
 
 **Português** · [English](README.en.md)
 
