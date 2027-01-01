@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 using namespace mq3;
 namespace {
 
@@ -62,12 +63,18 @@ void save_snapshot(const char* path, const Frame& frame) {
         throw std::runtime_error("Could not write frame snapshot");
 }
 
-enum class InputProbe { None, Start, Movement, Confirm, StageIdle, StageRight, StageJump, StageWindow };
+enum class InputProbe { None, Start, Movement, Confirm, StageIdle, StageRight, StageJump, StageScript, StageWindow };
+struct WatchTable { std::uint32_t base{}, stride{}, count{}, field{}; };
 constexpr unsigned kInputComparisonBudget = 32000000u;
 constexpr unsigned kStageCheckpoint = 96000000u;
 constexpr unsigned kStageInputBudget = 98000000u;
+constexpr unsigned kLongStageInputBudget = 220000000u;
 
-bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::optional<std::uint32_t> watch, InputProbe probe, unsigned budget, const char* snapshot
+bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory,
+                     std::optional<std::uint32_t> watch, std::optional<WatchTable> table,
+                     std::optional<std::uint32_t> watch_pc, InputProbe probe,
+                     unsigned budget, const char* snapshot,
+                     const std::vector<std::pair<unsigned, unsigned>>* stage_inputs
 #ifdef MQ3_SDL_WINDOW
                      , bool show_window, EepromFile* save
 #endif
@@ -89,6 +96,7 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
     unsigned irq_entries = 0;
     std::uint32_t path_fingerprint = 2166136261u;
     std::optional<std::uint16_t> last_value;
+    std::vector<std::optional<std::uint16_t>> last_table_values(table ? table->count : 0u);
 #ifdef MQ3_SDL_WINDOW
     // A GBA frame is 280896 cycles at 16.777216 MHz.
     constexpr Uint64 frame_period_ns = 16742706u;
@@ -99,6 +107,18 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
     if (show_window && probe != InputProbe::StageWindow) window.emplace(true);
 #endif
     for (std::uint64_t step = 0; ; ++step) {
+        if (table && step % operations_per_frame == 0u) {
+            for (std::uint32_t index = 0; index < table->count; ++index) {
+                const auto address = table->base + index * table->stride + table->field;
+                const auto value = memory.read16(address);
+                if (!value) throw std::runtime_error("Unmapped table watch address");
+                if (last_table_values[index] != value.value) {
+                    std::cout << "Table 0x" << std::hex << address << " = 0x" << value.value
+                              << " frame " << std::dec << step / operations_per_frame << '\n';
+                    last_table_values[index] = value.value;
+                }
+            }
+        }
 #ifdef MQ3_SDL_WINDOW
         if (show_window && !window && step >= kStageCheckpoint &&
             step % operations_per_frame == 0u) window.emplace(true);
@@ -150,11 +170,21 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
         if (probe != InputProbe::None && step % operations_per_frame == 0u) {
             const auto frame = step / operations_per_frame;
             const bool stage_probe = probe == InputProbe::StageIdle || probe == InputProbe::StageRight ||
-                probe == InputProbe::StageJump || probe == InputProbe::StageWindow;
+                probe == InputProbe::StageJump || probe == InputProbe::StageScript ||
+                probe == InputProbe::StageWindow;
             if (stage_probe && step >= kStageCheckpoint) {
                 if (probe != InputProbe::StageWindow) {
-                    const unsigned keys = probe == InputProbe::StageRight ? 0x10u :
+                    unsigned keys = probe == InputProbe::StageRight ? 0x10u :
                         probe == InputProbe::StageJump && frame % 8u < 4u ? 1u : 0u;
+                    if (probe == InputProbe::StageScript && stage_inputs) {
+                        const auto first_stage_frame =
+                            (kStageCheckpoint + operations_per_frame - 1u) / operations_per_frame;
+                        const auto stage_frame = static_cast<unsigned>(frame - first_stage_frame);
+                        const auto next = std::upper_bound(
+                            stage_inputs->begin(), stage_inputs->end(), stage_frame,
+                            [](unsigned value, const auto& event) { return value < event.first; });
+                        keys = next == stage_inputs->begin() ? 0u : (next - 1)->second;
+                    }
                     memory.set_pressed_keys(static_cast<std::uint16_t>(keys));
                 }
             } else {
@@ -202,6 +232,12 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory, std::opti
             ++irq_entries;
         }
         const auto pc = state.r[15];
+        if (watch_pc && pc == *watch_pc) {
+            std::cout << "Call PC=0x" << std::hex << pc << " r0=0x" << state.r[0]
+                      << " r1=0x" << state.r[1] << " r2=0x" << state.r[2]
+                      << " r4=0x" << state.r[4] << " lr=0x" << state.r[14]
+                      << " step " << std::dec << step << '\n';
+        }
         path_fingerprint = (path_fingerprint ^ pc ^ (state.cpsr & 32u)) * 16777619u;
         if (watch) {
             const auto value = memory.read16(*watch);
@@ -311,9 +347,19 @@ try {
      return 0;
  }
 #endif
+ const char* budget_operations_arg = nullptr;
+ if (argc >= 4 && std::string_view(argv[argc - 2]) == "--budget-operations") {
+     budget_operations_arg = argv[argc - 1];
+     argc -= 2;
+ }
  const char* save_path = nullptr;
  if (argc >= 4 && std::string_view(argv[argc - 2]) == "--save") {
      save_path = argv[argc - 1];
+     argc -= 2;
+ }
+ const char* eeprom_readonly_path = nullptr;
+ if (argc >= 4 && std::string_view(argv[argc - 2]) == "--eeprom-readonly") {
+     eeprom_readonly_path = argv[argc - 1];
      argc -= 2;
  }
   const char* snapshot = nullptr;
@@ -334,23 +380,45 @@ try {
  constexpr bool show_window = false;
  constexpr bool stage_window = false;
 #endif
- const bool start_probe = argc == 3 && std::string_view(argv[2]) == "--trace-start";
- const bool long_probe = argc == 3 && std::string_view(argv[2]) == "--trace-long";
- const bool movement = argc == 3 && std::string_view(argv[2]) == "--trace-movement";
- const bool movement_control = argc == 3 && std::string_view(argv[2]) == "--trace-movement-control";
- const bool extended = argc == 3 && std::string_view(argv[2]) == "--trace-extended";
- const bool confirm = extended || (argc == 3 && std::string_view(argv[2]) == "--trace-confirm");
- const bool stage_idle = argc == 3 && std::string_view(argv[2]) == "--trace-stage-idle";
- const bool stage_right = argc == 3 && std::string_view(argv[2]) == "--trace-stage-right";
- const bool stage_jump = argc == 3 && std::string_view(argv[2]) == "--trace-stage-jump";
- const auto probe = stage_window ? InputProbe::StageWindow : stage_jump ? InputProbe::StageJump : stage_right ? InputProbe::StageRight : stage_idle ? InputProbe::StageIdle : confirm ? InputProbe::Confirm : movement ? InputProbe::Movement :
+ const bool table_args = argc == 8 && std::string_view(argv[3]) == "--watch-table";
+ const bool pc_args = argc == 5 && std::string_view(argv[3]) == "--watch-pc";
+ const bool script_watch_address = argc == 7 && std::string_view(argv[3]) == "--stage-inputs" &&
+     std::string_view(argv[5]) == "--watch-address";
+ const bool script_watch_pc = argc == 7 && std::string_view(argv[3]) == "--stage-inputs" &&
+     std::string_view(argv[5]) == "--watch-pc";
+ const bool script_args = (argc == 5 && std::string_view(argv[3]) == "--stage-inputs") ||
+     script_watch_address || script_watch_pc;
+ const bool has_probe = argc == 3 || argc == 4 || table_args || pc_args || script_args;
+ const bool start_probe = has_probe && std::string_view(argv[2]) == "--trace-start";
+ const bool long_probe = has_probe && std::string_view(argv[2]) == "--trace-long";
+ const bool movement = has_probe && std::string_view(argv[2]) == "--trace-movement";
+ const bool movement_control = has_probe && std::string_view(argv[2]) == "--trace-movement-control";
+ const bool extended = has_probe && std::string_view(argv[2]) == "--trace-extended";
+ const bool confirm = extended || (has_probe && std::string_view(argv[2]) == "--trace-confirm");
+ const bool stage_idle = has_probe && std::string_view(argv[2]) == "--trace-stage-idle";
+ const bool stage_right_long = has_probe && std::string_view(argv[2]) == "--trace-stage-right-long";
+ const bool stage_right = stage_right_long || (has_probe && std::string_view(argv[2]) == "--trace-stage-right");
+ const bool stage_jump_long = has_probe && std::string_view(argv[2]) == "--trace-stage-jump-long";
+ const bool stage_jump = stage_jump_long || (has_probe && std::string_view(argv[2]) == "--trace-stage-jump");
+ const bool stage_script = script_args && std::string_view(argv[2]) == "--trace-stage-script-long";
+ const auto probe = stage_window ? InputProbe::StageWindow : stage_script ? InputProbe::StageScript : stage_jump ? InputProbe::StageJump : stage_right ? InputProbe::StageRight : stage_idle ? InputProbe::StageIdle : confirm ? InputProbe::Confirm : movement ? InputProbe::Movement :
      (start_probe || movement_control) ? InputProbe::Start : InputProbe::None;
- const unsigned budget = stage_idle || stage_right || stage_jump ? kStageInputBudget : extended ? kStageCheckpoint : movement || movement_control || confirm ? kInputComparisonBudget :
+ unsigned budget = stage_right_long || stage_jump_long || stage_script ? kLongStageInputBudget : stage_idle || stage_right || stage_jump ? kStageInputBudget : extended ? kStageCheckpoint : movement || movement_control || confirm ? kInputComparisonBudget :
      start_probe || long_probe ? 20000000u : 2000000u;
- const bool trace = (argc >= 3 && std::string_view(argv[2]) == "--trace") || start_probe || long_probe || movement || movement_control || confirm || stage_idle || stage_right || stage_jump;
+ if (budget_operations_arg) {
+     if (!stage_script) throw std::runtime_error("Extended budget requires a stage input script");
+     std::string_view input(budget_operations_arg);
+     unsigned requested{};
+     const auto parsed = std::from_chars(input.data(), input.data() + input.size(), requested);
+     if (parsed.ec != std::errc{} || parsed.ptr != input.data() + input.size() ||
+         requested < kStageInputBudget || requested > 1000000000u)
+         throw std::runtime_error("Expected 98000000 to 1000000000 trace operations");
+     budget = requested;
+ }
+ const bool trace = (argc >= 3 && std::string_view(argv[2]) == "--trace") || start_probe || long_probe || movement || movement_control || confirm || stage_idle || stage_right || stage_jump || stage_script;
  std::optional<std::uint32_t> watch;
- if (trace && argc == 4) {
-     std::string_view address(argv[3]);
+ if (trace && (argc == 4 || script_watch_address)) {
+     std::string_view address(argv[script_watch_address ? 6 : 3]);
      if (address.starts_with("0x")) address.remove_prefix(2);
      std::uint32_t value{};
      const auto parsed = std::from_chars(address.data(), address.data() + address.size(), value, 16);
@@ -358,8 +426,68 @@ try {
          throw std::runtime_error("Expected an even hexadecimal watch address");
      watch = value;
  }
- if ((save_path && !show_window) || (snapshot && !trace) || argc > 4 || (argc > 2 && !trace && !show_window)) {
-     std::cerr << "Usage: mq3_boot_prefix [rom.gba [--trace [hex-watch-address] | --trace-start | --trace-long | --trace-movement | --trace-movement-control | --trace-confirm | --trace-extended | --trace-stage-idle | --trace-stage-right | --trace-stage-jump] [--bios gba_bios.bin] [--snapshot frame.ppm]]\n";
+ std::optional<WatchTable> table;
+ std::optional<std::uint32_t> watch_pc;
+ if (trace && (pc_args || script_watch_pc)) {
+     std::string_view address(argv[script_watch_pc ? 6 : 4]);
+     if (address.starts_with("0x")) address.remove_prefix(2);
+     std::uint32_t value{};
+     const auto parsed = std::from_chars(address.data(), address.data() + address.size(), value, 16);
+     if (parsed.ec != std::errc{} || parsed.ptr != address.data() + address.size() || (value & 1u))
+         throw std::runtime_error("Expected an even hexadecimal PC watch address");
+     watch_pc = value;
+ }
+ if (trace && table_args) {
+     auto hex_value = [](const char* argument) {
+         std::string_view input(argument);
+         if (input.starts_with("0x")) input.remove_prefix(2);
+         std::uint32_t value{};
+         const auto parsed = std::from_chars(input.data(), input.data() + input.size(), value, 16);
+         if (parsed.ec != std::errc{} || parsed.ptr != input.data() + input.size())
+             throw std::runtime_error("Expected hexadecimal table watch values");
+         return value;
+     };
+     table = WatchTable{hex_value(argv[4]), hex_value(argv[5]),
+                        hex_value(argv[6]), hex_value(argv[7])};
+     if (!table->stride || !table->count || table->count > 128u ||
+         table->field >= table->stride || (table->stride & 1u))
+         throw std::runtime_error("Invalid table watch range");
+     const auto end = std::uint64_t(table->base) +
+                      std::uint64_t(table->count - 1u) * table->stride + table->field;
+     if (((std::uint64_t(table->base) + table->field) & 1u) || end > 0xFFFFFFFEu)
+         throw std::runtime_error("Invalid table watch range");
+ }
+ std::vector<std::pair<unsigned, unsigned>> stage_inputs;
+ if (stage_script) {
+     std::ifstream input(argument_path(argv[4]));
+     if (!input) throw std::runtime_error("Could not open stage input script");
+     std::string line;
+     while (std::getline(input, line)) {
+         std::istringstream stream(line);
+         std::string frame_text, keys_text, extra;
+         if (!(stream >> frame_text) || frame_text.starts_with('#')) continue;
+         if (!(stream >> keys_text) || (stream >> extra))
+             throw std::runtime_error("Expected FRAME HEX_KEYS per stage input line");
+         unsigned frame{}, keys{};
+         auto parsed = std::from_chars(frame_text.data(), frame_text.data() + frame_text.size(), frame);
+         if (parsed.ec != std::errc{} || parsed.ptr != frame_text.data() + frame_text.size())
+             throw std::runtime_error("Invalid stage input frame");
+         std::string_view hex(keys_text);
+         if (hex.starts_with("0x")) hex.remove_prefix(2);
+         parsed = std::from_chars(hex.data(), hex.data() + hex.size(), keys, 16);
+         if (parsed.ec != std::errc{} || parsed.ptr != hex.data() + hex.size() ||
+             keys > 0x3ffu || (!stage_inputs.empty() && frame <= stage_inputs.back().first) ||
+             stage_inputs.size() >= 4096u)
+             throw std::runtime_error("Invalid stage input order or keys");
+         stage_inputs.emplace_back(frame, keys);
+     }
+     if (!input.eof()) throw std::runtime_error("Could not read stage input script");
+ }
+ if ((save_path && !show_window) || (eeprom_readonly_path && (!trace || show_window || save_path)) ||
+     (snapshot && !trace) ||
+     (argc > 4 && !table_args && !pc_args && !script_args) ||
+     (argc > 2 && !trace && !show_window)) {
+     std::cerr << "Usage: mq3_boot_prefix [rom.gba [--trace [hex-watch-address] | --trace-start | --trace-long | --trace-movement | --trace-movement-control | --trace-confirm | --trace-extended | --trace-stage-idle | --trace-stage-right | --trace-stage-right-long | --trace-stage-jump | --trace-stage-jump-long | --trace-stage-script-long --stage-inputs FILE [--watch-address HEX_ADDR | --watch-pc HEX_PC]] [--watch-table HEX_BASE HEX_STRIDE HEX_COUNT HEX_FIELD | --watch-pc HEX_PC] [--bios gba_bios.bin] [--snapshot frame.ppm] [--eeprom-readonly LOCAL_COPY.sav] [--budget-operations N]]\n";
 #ifdef MQ3_SDL_WINDOW
      std::cerr << "Window: mq3_boot_window rom.gba --window[-stage] [--bios gba_bios.bin] [--save game.sav]\n";
 #endif
@@ -367,6 +495,25 @@ try {
  }
  const bool real_rom = argc >= 2;
  cpu::GuestMemory m; cpu::GuestState s{}; s.cpsr=0x1f;
+ if (eeprom_readonly_path) {
+     const auto path = argument_path(eeprom_readonly_path);
+     if (!std::filesystem::is_regular_file(path))
+         throw std::runtime_error("Expected a regular read-only EEPROM file");
+     const auto size = std::filesystem::file_size(path);
+     if (size != 512u && size != 8192u)
+         throw std::runtime_error("Expected a 512- or 8192-byte read-only EEPROM file");
+     std::vector<std::uint8_t> raw(static_cast<std::size_t>(size));
+     std::ifstream input(path, std::ios::binary);
+     if (!input.read(reinterpret_cast<char*>(raw.data()),
+                     static_cast<std::streamsize>(raw.size())) ||
+         input.peek() != std::char_traits<char>::eof() || input.bad())
+         throw std::runtime_error("Could not read the complete EEPROM file");
+     auto image = m.eeprom_image();
+     image.fill(0xFFu);
+     std::copy(raw.begin(), raw.end(), image.begin());
+     m.load_eeprom_image(image);
+     std::cout << "Trace EEPROM SHA-256: " << mq3::sha256(raw) << '\n';
+ }
  if (bios_path) {
      std::ifstream input(argument_path(bios_path), std::ios::binary);
      std::vector<std::uint8_t> bios(0x4000u);
@@ -382,6 +529,18 @@ try {
  auto put=[&](unsigned off,unsigned w){for(unsigned j=0;j<4;++j)bytes[off+j]=static_cast<unsigned char>(w>>(8*j));};
  put(0,words[0]);for(unsigned i=1;i<13;++i)put(0xc0+(i-1)*4,words[i]);put(0xf4,0x03001000);put(0xf8,0x03002000); bytes.resize(0x104); put(0xfc,0x03007ffc);put(0x100,0x08000101);
  if(real_rom){auto rom=GbaRom::load(argument_path(argv[1]));require_target_rom(rom);bytes=rom.bytes();}
+ if (real_rom && trace) std::cout << "Trace ROM SHA-256: " << mq3::sha256(bytes) << '\n';
+ if (stage_script) {
+     std::vector<std::uint8_t> serialized;
+     serialized.reserve(stage_inputs.size() * 6u);
+     for (const auto& [frame, keys] : stage_inputs) {
+         for (unsigned shift : {0u, 8u, 16u, 24u})
+             serialized.push_back(static_cast<std::uint8_t>(frame >> shift));
+         serialized.push_back(static_cast<std::uint8_t>(keys));
+         serialized.push_back(static_cast<std::uint8_t>(keys >> 8u));
+     }
+     std::cout << "Trace stage inputs SHA-256: " << mq3::sha256(serialized) << '\n';
+ }
  m.attach_rom(bytes); std::vector<ir::BasicBlock> blocks;
  for(unsigned off:{0u,0xc0u,0xc4u,0xc8u,0xccu,0xd0u,0xd4u,0xd8u,0xdcu,0xe0u,0xe4u,0xe8u,0xecu}){auto pc=base+off;auto d=cpu::decode_arm(m.read32(pc).value,pc);ir::BasicBlock b;b.start=pc;b.end=pc+4;b.instructions={ir::lower(d)};blocks.push_back(b);}
  x64::PreparedProgram p(blocks,true);s.r[15]=base;auto r=p.run(s,(real_rom?base+0xb1c:base+0x100),13,&m);
@@ -406,7 +565,9 @@ try {
      for (;;) {
          std::optional<EepromFile> save;
          if (save_path) save.emplace(argument_path(save_path), m);
-         const bool restart = trace_cartridge(s, m, std::nullopt, window_probe, budget, nullptr,
+         const bool restart = trace_cartridge(s, m, std::nullopt, std::nullopt,
+                                              std::nullopt,
+                                              window_probe, budget, nullptr, nullptr,
                                               true, save ? &*save : nullptr);
          if (save) {
              const bool updated = save->flush(m);
@@ -420,9 +581,14 @@ try {
          window_probe = InputProbe::None;
          std::cout << "Game restarted from pause menu" << std::endl;
      }
- } else if (trace) trace_cartridge(s, m, watch, probe, budget, snapshot, false, nullptr);
+ } else if (trace) trace_cartridge(s, m, watch, table, watch_pc,
+                                  probe, budget, snapshot,
+                                  stage_script ? &stage_inputs : nullptr,
+                                  false, nullptr);
 #else
- if (trace) trace_cartridge(s, m, watch, probe, budget, snapshot);
+ if (trace) trace_cartridge(s, m, watch, table, watch_pc,
+                            probe, budget, snapshot,
+                            stage_script ? &stage_inputs : nullptr);
 #endif
  }
  return 0;

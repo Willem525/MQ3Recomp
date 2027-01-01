@@ -249,7 +249,11 @@ func startUpdateWorker(staged, digest string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(staged, updateWorkerFlag, current, staged, digest, strconv.Itoa(os.Getpid()))
+	asset := updateAsset{Size: 0, Digest: digest}
+	if !validDigest(asset.Digest) {
+		return errors.New("SHA-256 do instalador inválido")
+	}
+	cmd := exec.Command(staged, updateWorkerFlag, current, strconv.Itoa(os.Getpid()))
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
 	if err := cmd.Start(); err != nil {
 		return err

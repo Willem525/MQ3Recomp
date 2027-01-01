@@ -136,8 +136,9 @@ func run() error {
 	}
 	var progress goldProgress
 	var status *walk.Label
-	var build, play, update, clear, logs, languageButton, chooseROM, chooseFolder *walk.CustomWidget
+	var build, play, update, clear, logs, languageButton, chooseROM, chooseFolder, customize *walk.CustomWidget
 	var action, requirementsReady, closeRequested, gameRunning, updateRunning bool
+	var availableUpdate string
 	captureContext, cancelCapture := context.WithCancel(context.Background())
 	defer cancelCapture()
 	var captures sync.WaitGroup
@@ -155,6 +156,7 @@ func run() error {
 	showError := func(err error) { walk.MsgBox(window, "mq3r", err.Error(), walk.MsgBoxIconError) }
 	fullscreenUpdateRequired := tr("Recompile o jogo para usar Tela cheia sem bordas.")
 	filterUpdateRequired := tr("Recompile o jogo para usar antialiasing.")
+	profileUpdateRequired := tr("Recompile o jogo para aplicar as cores de Mickey.")
 	runtimeUpdateRequired := tr("Runtime anterior. Use Recompilar para atualizar.")
 	fullscreenAvailable := func(installed installation) bool {
 		if windowMode != "fullscreen" {
@@ -177,6 +179,7 @@ func run() error {
 		update.SetEnabled(!action)
 		clear.SetEnabled(!action)
 		languageButton.SetEnabled(!action)
+		customize.SetEnabled(!action)
 		for _, button := range rendererButtons {
 			button.SetEnabled(!action)
 			_ = button.Invalidate()
@@ -194,7 +197,8 @@ func run() error {
 		rom.SetReadOnly(action)
 		destination.SetReadOnly(action)
 		installed := findBuild(strings.TrimSpace(destination.Text()), active)
-		ready := installed.Executable != "" && installed.Runtime == runtimeVersion && fullscreenAvailable(installed) && filterAvailable(installed)
+		profileReady := mickeyReadyForPlay(settings, strings.TrimSpace(destination.Text()), installed)
+		ready := installed.Executable != "" && installed.Runtime == runtimeVersion && fullscreenAvailable(installed) && filterAvailable(installed) && profileReady
 		romReady := ready && verifyROM(strings.TrimSpace(rom.Text())) == nil
 		play.SetEnabled(!action && romReady)
 		romRequired := tr("Compilação encontrada. Selecione uma ROM de GBA compatível.")
@@ -204,16 +208,18 @@ func run() error {
 			status.SetText(fullscreenUpdateRequired)
 		} else if !action && installed.Executable != "" && !filterAvailable(installed) {
 			status.SetText(filterUpdateRequired)
+		} else if !action && installed.Executable != "" && !profileReady {
+			status.SetText(profileUpdateRequired)
 		} else if !action && ready && !romReady {
 			status.SetText(romRequired)
-		} else if status.Text() == runtimeUpdateRequired || status.Text() == fullscreenUpdateRequired || status.Text() == filterUpdateRequired || status.Text() == romRequired {
+		} else if status.Text() == runtimeUpdateRequired || status.Text() == fullscreenUpdateRequired || status.Text() == filterUpdateRequired || status.Text() == profileUpdateRequired || status.Text() == romRequired {
 			if romReady {
 				status.SetText(tr("Compilação existente pronta. Clique em Jogar."))
 			} else {
 				status.SetText(tr("Selecione a ROM e a pasta de destino."))
 			}
 		}
-		for _, button := range []*walk.CustomWidget{build, play, update, clear, logs, languageButton, chooseROM, chooseFolder} {
+		for _, button := range []*walk.CustomWidget{build, play, update, clear, logs, languageButton, chooseROM, chooseFolder, customize} {
 			_ = button.Invalidate()
 		}
 	}
@@ -328,6 +334,15 @@ func run() error {
 			showError(fmt.Errorf("%s", filterUpdateRequired))
 			return
 		}
+		if !mickeyReadyForPlay(settings, root, selected) {
+			showError(errors.New(profileUpdateRequired))
+			return
+		}
+		profilePath, err := mickeyProfileForPlay(root, selected)
+		if err != nil {
+			showError(err)
+			return
+		}
 		selected.Rom = romPath
 		if err := saveInstallation(settings, selected); err != nil {
 			showError(err)
@@ -368,6 +383,9 @@ func run() error {
 		cmd.Env = append(cmd.Environ(), "SDL_RENDER_DRIVER="+drivers[rendererIndex], "MQ3_WINDOW_ICON="+icon.Name(), "MQ3_WINDOW_MODE="+windowMode,
 			"MQ3_ANTIALIASING="+filterMode,
 			"MQ3_KEY_BINDINGS="+encodeBindings(bindings.Keyboard), "MQ3_PAD_BINDINGS="+encodeBindings(bindings.Gamepad))
+		if profilePath != "" {
+			cmd.Env = append(cmd.Env, "MQ3_CHARACTER_PROFILE="+profilePath)
+		}
 		fmt.Fprintln(file, tr("Runtime iniciado:"), game)
 		if err := cmd.Start(); err != nil {
 			file.Close()
@@ -422,6 +440,7 @@ func run() error {
 						status.SetText(tr("Falha ao verificar atualizações."))
 						showError(err)
 					} else {
+						availableUpdate = ""
 						status.SetText(tr("Nenhuma atualização disponível."))
 					}
 					refresh()
@@ -648,6 +667,22 @@ func run() error {
 		VSpacer{},
 	})
 	requirements.MaxSize.Width = 250
+	customizeButton := themedButton(&customize, tr("Customizar Personagens"), false, nil, func() {
+		romPath, root, err := paths()
+		if err != nil {
+			showError(err)
+			return
+		}
+		saved, err := showMickeyCustomizer(window, settings, root, romPath)
+		if err != nil {
+			showError(err)
+			return
+		}
+		if saved {
+			status.SetText(tr("Customização atualizada. Reinicie o jogo para aplicar."))
+			refresh()
+		}
+	})
 	installationSection := framedSection(nil, tr("Instalação"), 0, []Widget{
 		Label{Font: themeFont(11, false), TextColor: cream, Text: tr("ROM de GBA")},
 		Composite{MaxSize: Size{Height: themeButtonHeight}, Background: surface(plum), Layout: HBox{MarginsZero: true}, Children: []Widget{
@@ -673,6 +708,7 @@ func run() error {
 				}},
 			compactButton(&chooseFolder, tr("Selecionar…"), nil, func() { selectPath(true) }),
 		}},
+		customizeButton,
 		VSpacer{},
 	})
 	videoSection := framedSection(nil, tr("Vídeo"), 0, []Widget{
@@ -723,7 +759,8 @@ func run() error {
 	}, showError))
 	playButton := themedButton(&play, tr("Jogar"), true, nil, startGame)
 	buildButton := themedButton(&build, tr("Recompilar"), false, nil, startBuild)
-	updateButton := themedButton(&update, tr("Atualizar"), false, nil, startUpdate)
+	updateButton := themedButton(&update, tr("Atualizar"), false,
+		func() bool { return availableUpdate != "" }, startUpdate)
 	buildButton.MinSize.Width, buildButton.MaxSize.Width = 178, 178
 	updateButton.MinSize.Width, updateButton.MaxSize.Width = 120, 120
 	playButton.MinSize.Width, playButton.MaxSize.Width = 176, 176
@@ -817,6 +854,32 @@ func run() error {
 	}
 	refresh()
 	window.Show()
+	// Startup checks only announce newer releases. The user chooses whether to
+	// download with the existing Update button; network failures stay silent.
+	startupUpdateDone := make(chan struct{})
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		release, _, err := findUpdate(ctx, launcherVersion)
+		if err != nil || release == nil {
+			return
+		}
+		select {
+		case <-startupUpdateDone:
+			return
+		default:
+		}
+		window.Synchronize(func() {
+			if closeRequested || updateRunning {
+				return
+			}
+			availableUpdate = release.TagName
+			if !action {
+				status.SetText(fmt.Sprintf(tr("Versão %s disponível. Clique em Atualizar se desejar."), release.TagName))
+			}
+			_ = update.Invalidate()
+		})
+	}()
 	animationDone := make(chan struct{})
 	go func() {
 		ticker := time.NewTicker(50 * time.Millisecond)
@@ -836,6 +899,7 @@ func run() error {
 	}()
 	checkRequirements(false)
 	window.Run()
+	close(startupUpdateDone)
 	close(animationDone)
 	cancelCapture()
 	captures.Wait()

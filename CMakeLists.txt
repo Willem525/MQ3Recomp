@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.24)
-project(MagicalQuest3Recomp VERSION 0.78.42 LANGUAGES CXX)
+project(MagicalQuest3Recomp VERSION 0.78.43 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(mq3_runtime STATIC src/native_loader.cpp src/native_runtime.cpp src/memory_operation.cpp src/guest_memory.cpp src/psr.cpp)
+add_library(mq3_runtime STATIC src/native_loader.cpp src/native_runtime.cpp src/memory_operation.cpp src/guest_memory.cpp src/character_customization.cpp src/psr.cpp)
 target_include_directories(mq3_runtime PUBLIC include)
 add_library(mq3_cpu STATIC
     src/instruction_decoder.cpp
@@ -73,6 +73,10 @@ if(BUILD_TESTING)
     add_executable(mq3_guest_memory_tests tests/guest_memory_tests.cpp)
     target_link_libraries(mq3_guest_memory_tests PRIVATE mq3_cpu)
     add_test(NAME guest_memory_tests COMMAND mq3_guest_memory_tests)
+
+    add_executable(mq3_character_customization_tests tests/character_customization_tests.cpp)
+    target_link_libraries(mq3_character_customization_tests PRIVATE mq3_runtime)
+    add_test(NAME character_customization COMMAND mq3_character_customization_tests)
 endif()
 
 if(BUILD_TESTING)

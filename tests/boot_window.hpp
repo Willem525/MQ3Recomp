@@ -1,6 +1,7 @@
 #pragma once
 
 #include "guest_memory.hpp"
+#include "character_customization.hpp"
 #include "pause_menu.hpp"
 #include "pixel_filter.hpp"
 #include "video_capture.hpp"
@@ -11,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <memory>
+#include <optional>
 #include <iostream>
 #include <vector>
 #include <stdexcept>
@@ -135,6 +137,7 @@ class BootWindow {
     static constexpr unsigned frame_height = mq3::cpu::GuestMemory::kScreenHeight;
     using Pixels = VideoCapture::Pixels;
     std::unique_ptr<VideoCapture> video_capture_;
+    std::optional<mq3::cpu::CharacterCustomization> character_customization_;
     int filter_scale_ = 1;
     std::vector<std::uint32_t> filter_intermediate_;
     std::vector<std::uint32_t> filter_output_;
@@ -142,6 +145,8 @@ class BootWindow {
 public:
     explicit BootWindow(bool enable_audio = false) : log_video_(enable_audio) {
         if (log_video_) video_capture_ = std::make_unique<VideoCapture>();
+        if (const char* path = SDL_getenv("MQ3_CHARACTER_PROFILE"); path && *path)
+            character_customization_ = mq3::cpu::CharacterCustomization::load(path);
         load_bindings("MQ3_KEY_BINDINGS", keys_, [](int key) {
             return key >= SDL_SCANCODE_UNKNOWN && key < SDL_SCANCODE_COUNT &&
                    key != SDL_SCANCODE_ESCAPE;
@@ -277,7 +282,7 @@ public:
         }
         memory.clear_audio_samples();
         const auto compose_start = log_video_ ? SDL_GetTicksNS() : 0u;
-        const auto frame = memory.render_frame();
+        const auto frame = memory.render_frame(character_customization_ ? &*character_customization_ : nullptr);
         Pixels pixels;
         const auto expand = [](unsigned color) { return (color << 3u) | (color >> 2u); };
         for (std::size_t i = 0; i < frame.size(); ++i) {

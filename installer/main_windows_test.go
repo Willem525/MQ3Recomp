@@ -60,3 +60,28 @@ func TestPowerShellPathQuoting(t *testing.T) {
 		t.Fatal("apostrophe in path was not quoted")
 	}
 }
+
+func TestLegacyLauncherUpdateArguments(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(content)
+	target := filepath.Join(t.TempDir(), launcherName)
+	args := []string{target, self, "sha256:" + hex.EncodeToString(digest[:]), "123"}
+	got, pid, err := parseInstallerUpdateArgs(args)
+	if err != nil || got != target || pid != 123 {
+		t.Fatalf("legacy update arguments: %q, %d, %v", got, pid, err)
+	}
+	args[2] = "sha256:" + strings.Repeat("0", 64)
+	if _, _, err := parseInstallerUpdateArgs(args); err == nil {
+		t.Fatal("legacy update accepted wrong digest")
+	}
+	if _, _, err := parseInstallerUpdateArgs([]string{target, "123"}); err != nil {
+		t.Fatalf("new update arguments: %v", err)
+	}
+}

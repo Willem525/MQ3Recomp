@@ -8,6 +8,8 @@
 
 namespace mq3::cpu {
 
+class CharacterCustomization;
+
 // Deliberately small, checked RAM model for the current ARM reference subset.
 // Optional read-only cartridge mapping; Full I/O semantics, BIOS, save memory and RAM mirrors are not mapped.
 enum class MemoryError {
@@ -37,7 +39,8 @@ public:
     static constexpr unsigned kScreenHeight = 160u;
     // Composites mode 0 text backgrounds and opaque sprites into native GBA BGR555 pixels.
     std::array<std::uint16_t, kScreenWidth * kScreenHeight> render_mode0() const;
-    std::array<std::uint16_t, kScreenWidth * kScreenHeight> render_frame() const;
+    std::array<std::uint16_t, kScreenWidth * kScreenHeight> render_frame(
+        const CharacterCustomization* customization = nullptr) const;
     using ScrollLines = std::array<std::array<std::uint16_t, 8>, kScreenHeight>;
     struct VideoWrites {
         std::uint64_t first_cycle{}, last_cycle{};

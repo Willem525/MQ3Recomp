@@ -102,6 +102,16 @@ func TestSelectUpdateRequiresMatchingAssetAndDigest(t *testing.T) {
 	}
 }
 
+func TestInstalled011FindsInstaller012(t *testing.T) {
+	digest := "sha256:" + hex.EncodeToString(make([]byte, 32))
+	data := []byte(`[{"tag_name":"v0.1.2","assets":[{"name":"mq3r-v0.1.2.exe","digest":"` +
+		digest + `","size":63078400}]}]`)
+	release, asset, err := selectUpdate(data, "0.1.1")
+	if err != nil || release == nil || asset == nil || release.TagName != "v0.1.2" {
+		t.Fatalf("0.1.1 did not find installer: release=%+v asset=%+v err=%v", release, asset, err)
+	}
+}
+
 func TestVerifyDownloadedFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "synthetic.exe")
 	content := []byte("synthetic test executable")

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -172,9 +173,88 @@ func install(data []byte, digest, directory, shortcut string) error {
 }
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "--mq3-apply-update" {
+		if err := applyInstallerUpdate(os.Args[2:]); err != nil {
+			walk.MsgBox(nil, "MQ3 - Recomp", err.Error(), walk.MsgBoxIconError)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		walk.MsgBox(nil, "MQ3 - Recomp", err.Error(), walk.MsgBoxIconError)
 	}
+}
+
+func applyInstallerUpdate(args []string) error {
+	targetArg, pid, err := parseInstallerUpdateArgs(args)
+	if err != nil {
+		return err
+	}
+	directory, shortcut, err := defaultPaths()
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(directory, launcherName)
+	if !strings.EqualFold(filepath.Clean(targetArg), filepath.Clean(target)) {
+		return errors.New("atualização exige o launcher instalado")
+	}
+	handle, err := windows.OpenProcess(windows.SYNCHRONIZE, false, pid)
+	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+		err = nil // O launcher já terminou.
+	} else if err != nil {
+		return err
+	} else {
+		defer windows.CloseHandle(handle)
+		result, waitErr := windows.WaitForSingleObject(handle, 60000)
+		if waitErr != nil {
+			return waitErr
+		}
+		if result != windows.WAIT_OBJECT_0 {
+			return errors.New("launcher anterior ainda está aberto")
+		}
+	}
+	if err := install(launcher, launcherSHA256, directory, shortcut); err != nil {
+		return err
+	}
+	cmd := exec.Command(target)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+func parseInstallerUpdateArgs(args []string) (string, uint32, error) {
+	if len(args) != 2 && len(args) != 4 {
+		return "", 0, errors.New("parâmetros de atualização inválidos")
+	}
+	pidIndex := len(args) - 1
+	pid, err := strconv.ParseUint(args[pidIndex], 10, 32)
+	if err != nil || pid == 0 {
+		return "", 0, errors.New("processo do launcher inválido")
+	}
+	if len(args) == 4 { // Chamada do botão Atualizar da versão 0.1.1.
+		self, err := os.Executable()
+		if err != nil {
+			return "", 0, err
+		}
+		selfInfo, err := os.Stat(self)
+		if err != nil {
+			return "", 0, err
+		}
+		stagedInfo, err := os.Stat(args[1])
+		if err != nil || !os.SameFile(selfInfo, stagedInfo) {
+			return "", 0, errors.New("instalador temporário inválido")
+		}
+		content, err := os.ReadFile(self)
+		if err != nil {
+			return "", 0, err
+		}
+		digest := sha256.Sum256(content)
+		if !strings.EqualFold("sha256:"+hex.EncodeToString(digest[:]), args[2]) {
+			return "", 0, errors.New("SHA-256 do instalador não confere")
+		}
+	}
+	return args[0], uint32(pid), nil
 }
 
 func run() error {

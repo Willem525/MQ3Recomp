@@ -7,6 +7,7 @@ Instruções permanentes para o Codex e demais agentes que trabalhem neste repos
 - Manter e evoluir o projeto de recompilação estática AOT de instruções ARM7TDMI (ARM/Thumb) para x86-64, com execução em Windows 10/11 x64.
 - Preservar C++20, MSVC/Visual Studio Build Tools, Windows SDK, CMake, Ninja e SDL3; preservar os backends gráficos e as dependências existentes salvo decisão explícita.
 - A ROM BMQE compatível deve ser fornecida localmente pelo usuário. Não incluir ROM, BIOS, assets, sprites, mapas, áudio, código derivado do jogo ou outros materiais proprietários no Git, nas releases ou nos artefatos compartilhados. Não recriar conteúdo visual específico do jogo. Usar dados sintéticos de teste para validar o hardware e o tradutor.
+- Exceção específica autorizada pelo usuário para a versão 0.1.2: incluir no launcher apenas as quatro paletas RGB555 iniciais de Mickey. Gerar prévias, assinaturas e o catálogo de personagens localmente a partir da ROM fornecida pelo jogador; não incluir esses dados gerados na distribuição.
 - Manter o aviso de independência em relação à Nintendo, à Capcom e à Disney.
 - Não publicar releases, tags de distribuição, modificar a visibilidade do repositório, reescrever histórico nem alterar permissões sem autorização específica. Em 22/12/2026, o usuário autorizou tornar o repositório público e publicar a versão 0.1.0 após validação.
 

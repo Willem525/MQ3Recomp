@@ -8,39 +8,8 @@ import subprocess
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from PIL import Image, ImageDraw, ImageFont
+from branding import make_branding
 from icon_assets import matching_icons
-
-
-def make_branding(work: Path) -> None:
-    """Create original geometric artwork; no game assets enter the package."""
-    size = 256
-    icon = Image.new("RGB", (size, size))
-    pixels = icon.load()
-    for y in range(size):
-        for x in range(size):
-            pixels[x, y] = (35 + y // 20, 19 + y // 30, 57 + y // 10)
-    draw = ImageDraw.Draw(icon)
-    draw.rounded_rectangle((12, 12, 243, 243), radius=45, outline=(211, 165, 76), width=9)
-    draw.ellipse((51, 51, 205, 205), outline=(249, 215, 143), width=13)
-    draw.arc((80, 80, 176, 176), 35, 325, fill=(249, 215, 143), width=17)
-    draw.line((159, 157, 191, 192), fill=(249, 215, 143), width=16)
-    icon.save(work / "launcher.ico", sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
-    icon.resize((64, 64), Image.Resampling.LANCZOS).save(work / "default.bmp")
-
-    cover = Image.new("RGB", (800, 600))
-    pixels = cover.load()
-    for y in range(600):
-        for x in range(800):
-            pixels[x, y] = (31 + y // 34, 18 + y // 48, 51 + y // 20)
-    draw = ImageDraw.Draw(cover)
-    draw.rounded_rectangle((55, 55, 745, 545), radius=52, outline=(174, 130, 62), width=5)
-    cover.paste(icon.resize((230, 230), Image.Resampling.LANCZOS), (285, 110))
-    font = ImageFont.load_default(size=35)
-    draw.text((400, 402), "MAGICAL QUEST 3 RECOMP", fill=(249, 215, 143), font=font, anchor="mm")
-    draw.text((400, 457), "Local AOT  |  Windows x64", fill=(222, 205, 184),
-              font=ImageFont.load_default(size=23), anchor="mm")
-    cover.save(work / "cover.jpg", quality=90)
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path, help="path to the resulting mq3r.exe")
@@ -59,8 +28,6 @@ if args.public_version:
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-rc(?:\.[0-9]+)?)?", args.public_version):
         parser.error("use a version such as 0.1.0-rc or 0.1.0")
     linker_flags += f" -X main.launcherVersion={args.public_version}"
-    if args.public_version != "0.1.0-rc" and not all((args.cover, args.launcher_icon)):
-        parser.error("this version requires --cover and --launcher-icon")
 if args.cmake_wheel.name != "cmake-4.2.3-py3-none-win_amd64.whl":
     parser.error("use cmake-4.2.3-py3-none-win_amd64.whl")
 root = Path(__file__).resolve().parents[1]
@@ -88,10 +55,13 @@ with tempfile.TemporaryDirectory(prefix="mq3r-package-") as temporary:
     with ZipFile(work / "Source.zip", "w", ZIP_DEFLATED) as archive:
         for name in ("CMakeLists.txt", "README.md", "README.en.md"):
             archive.write(root / name, name)
-        for folder in ("src", "include", "tests", "vendor", "launcher"):
+        for folder in ("src", "include", "tests", "tools", "vendor", "launcher"):
             for file in sorted((root / folder).rglob("*")):
-                if file.is_file() and "__pycache__" not in file.parts and file.name != "Launcher.ps1":
-                    archive.write(file, file.relative_to(root).as_posix())
+                if not file.is_file() or "__pycache__" in file.parts or file.name == "Launcher.ps1":
+                    continue
+                if folder == "tests" and "data" in file.relative_to(root / "tests").parts:
+                    continue
+                archive.write(file, file.relative_to(root).as_posix())
     cmake_prefix = "cmake/data/"
     with ZipFile(args.cmake_wheel) as wheel, ZipFile(work / "CMake.zip", "w", ZIP_DEFLATED) as cmake:
         required = (cmake_prefix + "bin/cmake.exe", cmake_prefix + "share/cmake-4.2/Modules/CMake.cmake")
@@ -104,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix="mq3r-package-") as temporary:
                 cmake.writestr(entry.filename.removeprefix(cmake_prefix), wheel.read(entry))
             elif entry.filename.startswith("cmake-4.2.3.dist-info/licenses/"):
                 cmake.writestr(entry.filename, wheel.read(entry))
-    for name in ("main_windows.go", "runtime_windows.go", "locale_windows.go", "requirements_windows.go", "theme_windows.go", "input_windows.go", "pages_windows.go", "worker_windows.go", "update_windows.go", "update_windows_test.go", "language_flags.png", "go.mod", "go.sum", "mq3r.manifest"):
+    for name in ("main_windows.go", "runtime_windows.go", "locale_windows.go", "requirements_windows.go", "theme_windows.go", "input_windows.go", "pages_windows.go", "worker_windows.go", "update_windows.go", "update_windows_test.go", "character_profile_windows.go", "character_profile_windows_test.go", "character_catalog_store_windows.go", "character_catalog_store_windows_test.go", "character_catalog_generate_windows.go", "character_catalog_generate_windows_test.go", "mickey_palettes.json", "character_sidecar_windows_test.go", "character_sections_windows.go", "character_sections_windows_test.go", "character_customizer_windows.go", "language_flags.png", "go.mod", "go.sum", "mq3r.manifest"):
         shutil.copyfile(root / "launcher" / name, work / name)
     env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0", GOTOOLCHAIN="local")
     subprocess.run(

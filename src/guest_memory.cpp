@@ -1,4 +1,5 @@
 #include "guest_memory.hpp"
+#include "character_customization.hpp"
 
 #include <bit>
 #include <cstring>
@@ -110,7 +111,7 @@ GuestMemory::render_mode0() const {
 }
 
 std::array<std::uint16_t, GuestMemory::kScreenWidth * GuestMemory::kScreenHeight>
-GuestMemory::render_frame() const {
+GuestMemory::render_frame(const CharacterCustomization* customization) const {
     std::array<std::uint16_t, kScreenWidth * kScreenHeight> frame;
     const auto dispcnt = read16(0x04000000u).value;
     if (dispcnt & 0x80u) {
@@ -371,6 +372,12 @@ GuestMemory::render_frame() const {
 
     std::array<std::uint8_t, kScreenWidth * kScreenHeight> obj_priority_at;
     obj_priority_at.fill(4u);
+    std::array<std::uint64_t, 64> sector_tile_hashes{};
+    const auto customized_form = customization
+        ? customization->identify(std::span<const std::uint8_t>(vram_.data(), vram_.size()),
+                                  &sector_tile_hashes)
+        : std::nullopt;
+    const bool sectorized = customized_form && customization->has_sector_colors(*customized_form);
     constexpr unsigned widths[3][4]{{8,16,32,64}, {16,32,32,64}, {8,8,16,32}};
     constexpr unsigned heights[3][4]{{8,16,32,64}, {8,8,16,32}, {16,32,32,64}};
     for (unsigned object = 0; object < 128u; ++object) {
@@ -439,11 +446,26 @@ GuestMemory::render_frame() const {
                 const unsigned index = color256 ? byte : (byte >> ((sx & 1u) * 4u)) & 15u;
                 if (!index) continue;
                 const unsigned palette = color256 ? index : (attr2 >> 12u) * 16u + index;
+                auto object_color = color(256u + palette);
+                if (customized_form) {
+                    object_color = customization->color(*customized_form, static_cast<std::uint16_t>(attr2),
+                                                        color256, index, object_color);
+                    if (sectorized && !color256 && (attr2 >> 12u) == 0u && (attr2 & 1023u) < 64u) {
+                        const unsigned source_byte = (offset - 0x10000u) & 0x7FFFu;
+                        const unsigned source_tile = source_byte / 32u;
+                        if (source_tile < 64u) {
+                            const unsigned source_pixel = (source_byte & 31u) * 2u + (sx & 1u);
+                            object_color = customization->sector_color(
+                                *customized_form, static_cast<std::uint16_t>(attr2), false,
+                                sector_tile_hashes[source_tile], source_pixel, object_color);
+                        }
+                    }
+                }
                 if (sprite_priority <= priority_at[pixel]) {
-                    frame[pixel] = composite(color(256u + palette), 4u, pixel, object_mode == 1u);
+                    frame[pixel] = composite(object_color, 4u, pixel, object_mode == 1u);
                 } else if (blend_behind_bg && (blend_control & (1u << background_layer[pixel])) &&
                            visible(5u, pixel) && sprite_priority <= second_priority[pixel]) {
-                    frame[pixel] = mix_alpha(background[pixel], color(256u + palette));
+                    frame[pixel] = mix_alpha(background[pixel], object_color);
                 }
                 // Iteration in OAM order keeps the earlier sprite on ties.
                 obj_priority_at[pixel] = static_cast<std::uint8_t>(sprite_priority);

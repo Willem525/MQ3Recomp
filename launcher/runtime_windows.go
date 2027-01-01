@@ -21,7 +21,7 @@ import (
 	"syscall"
 )
 
-const runtimeVersion = "0.78.42"
+const runtimeVersion = "0.78.43"
 const romHash = "28ce9d2e800b54c0f6a580e2193c23f80b6e2567890bb9048901a3ff8f163d6c"
 
 var versionPattern = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)(?:\.([0-9]+))?$`)
@@ -59,6 +59,7 @@ func parseRuntimeName(name string) (version, hashPrefix string, ok bool) {
 
 type installation struct {
 	Rom, Output, Executable, Runtime, RuntimeHash string
+	ProfileFile                                   string
 }
 
 func fileHash(path string) (string, error) {
@@ -167,7 +168,11 @@ func findBuild(root string, active installation) installation {
 				version = active.Runtime
 			}
 		}
-		return installation{Output: root, Executable: name, Runtime: version, RuntimeHash: hash}
+		found := installation{Output: root, Executable: name, Runtime: version, RuntimeHash: hash}
+		if name == preferred {
+			found.ProfileFile = active.ProfileFile
+		}
+		return found
 	}
 	return installation{}
 }
@@ -310,6 +315,42 @@ func buildGame(rom, root, settings string, log *os.File, progress func(int)) err
 	if err != nil {
 		return err
 	}
+	profileName := ""
+	sidecarData, sidecarErr := os.ReadFile(mickeySidecarPath(root))
+	if sidecarErr == nil {
+		if _, err := readMickeyFullProfile(sidecarData); err != nil {
+			return err
+		}
+		profileName = mickeyColorSidecar
+	} else if !os.IsNotExist(sidecarErr) {
+		return sidecarErr
+	} else if old := loadInstallation(settings); old.ProfileFile == mickeyColorSidecar &&
+		strings.EqualFold(filepath.Clean(old.Output), filepath.Clean(root)) {
+		profileName = mickeyColorSidecar
+	} else if profileData, profileErr := os.ReadFile(mickeyLegacyProfilePath(settings)); profileErr == nil {
+		if _, err := readMickeyFullProfile(profileData); err != nil {
+			return err
+		}
+		profileHash := sha256.Sum256(profileData)
+		profileName = fmt.Sprintf("mq3_mickey_%x.dat", profileHash[:8])
+		profileTarget := filepath.Join(root, profileName)
+		if current, err := os.ReadFile(profileTarget); err == nil {
+			if !bytes.Equal(current, profileData) {
+				return errors.New("arquivo de cores existente não corresponde ao perfil")
+			}
+		} else if os.IsNotExist(err) {
+			if err := os.WriteFile(filepath.Join(stage, profileName), profileData, 0600); err != nil {
+				return err
+			}
+			if err := os.Rename(filepath.Join(stage, profileName), profileTarget); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+	} else if !os.IsNotExist(profileErr) {
+		return profileErr
+	}
 	name := fmt.Sprintf("mq3recomp_v%s.dll", runtimeVersion)
 	license := "SDL3-LICENSE.txt"
 	if err := os.Rename(filepath.Join(stage, license), filepath.Join(root, license)); err != nil {
@@ -347,7 +388,7 @@ func buildGame(rom, root, settings string, log *os.File, progress func(int)) err
 	if err := os.Rename(candidate, target); err != nil {
 		return rollback(err, false)
 	}
-	if err := saveInstallation(settings, installation{rom, root, name, runtimeVersion, hash}); err != nil {
+	if err := saveInstallation(settings, installation{Rom: rom, Output: root, Executable: name, Runtime: runtimeVersion, RuntimeHash: hash, ProfileFile: profileName}); err != nil {
 		return rollback(err, true)
 	}
 	if previous {

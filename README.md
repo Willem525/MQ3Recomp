@@ -2,9 +2,9 @@
 
 **Português** · [English](README.en.md)
 
-Launcher 0.1.1 para recompilação local de Magical Quest 3 no Windows x64.
+Launcher 0.1.2 para recompilação local de Magical Quest 3 no Windows x64.
 
-Baixe `MQ3-Recomp-Setup-v0.1.1.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). O instalador inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
+Baixe o instalador `mq3r-v0.1.2.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). Ele inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 
@@ -12,11 +12,28 @@ Em **Vídeo**, escolha o tamanho da janela, o antialiasing (**Nenhum**, **2x** o
 
 Durante o jogo, pressione **ESC** para abrir o menu de pausa. Nele você pode continuar, ajustar o volume, reiniciar o jogo ou sair para a área de trabalho. Reiniciar e sair exigem confirmação.
 
+## Customizar personagens
+
+No launcher, clique em **Customizar Personagens**. Na primeira abertura, ele gera localmente um catálogo das quatro formas de Mickey usando a ROM selecionada e o guarda ao lado do launcher instalado. Escolha uma cor, clique na pose parada, salve e reinicie o jogo para aplicar a mudança. Não é necessário recompilar a cada edição. **Limpar customização existente** remove o perfil de cores após confirmação. O jogo também funciona sem abrir o editor ou salvar um perfil.
+
+| Personagem | Base | Cavaleiro | Alpinista | Mágico |
+| --- | --- | --- | --- | --- |
+| **Mickey** | 🟦 Editável | 🟥 Editável | 🟩 Editável | 🟪 Editável |
+| **Donald** | ⬛ 🔒 Bloqueado | ⬛ 🔒 Bloqueado | ⬛ 🔒 Bloqueado | ⬛ 🔒 Bloqueado |
+
+Este quadro mostra a disponibilidade das formas, sem incluir sprites do jogo no repositório. A customização está em fase inicial: as cores de partes que compartilham um índice de paleta podem mudar juntas, e alguma animação pode manter a cor original. A edição precisa por setores será desenvolvida nas próximas versões. Donald vem na sequência.
+
+## Roadmap
+
+1. **Customização de personagens:** ampliar a cobertura das animações de Mickey, separar cores por setores e habilitar as quatro formas de Donald.
+2. **Validação gráfica:** ampliar testes diferenciais reproduzíveis para as poses e os setores editáveis.
+3. **Netplay:** estudar sincronização determinística, implementar um protótipo e validá-lo em sessões de jogo. Netplay ainda não está disponível.
+
 ## Atualizações
 
-O botão **Atualizar** consulta a API pública de Releases do GitHub por HTTPS, baixa a versão superior do asset `mq3r-vVERSÃO.exe`, confere o tamanho e o SHA-256 informado pela API, fecha a instância atual, preserva uma cópia do executável anterior ao lado dele e reinicia a nova versão. O atalho continua apontando para o launcher instalado. Não exige GitHub CLI, conta ou token.
+Ao abrir, o launcher consulta as Releases públicas do GitHub e avisa se houver versão superior. A atualização é opcional. O botão **Atualizar** baixa o instalador `mq3r-vVERSÃO.exe` por HTTPS, confere o tamanho e o SHA-256 informado pela API, fecha o launcher e aplica a atualização diretamente. O atalho continua apontando para o launcher instalado. Não exige GitHub CLI, conta ou token.
 
-Instalações da RC anterior ainda usam o mecanismo antigo para obter versões estáveis; também é possível baixá-las diretamente em Releases. A partir da 0.1.0, o botão usa apenas HTTPS. O jogo já recompilado e o save permanecem na pasta de destino selecionada. Após atualizar para a versão 0.1.1, clique em **Recompilar** uma vez. A nova compilação recupera automaticamente o lock do save após um encerramento inesperado.
+A versão 0.1.1 também reconhece o instalador 0.1.2 pelo botão **Atualizar**. O jogo já recompilado e o save permanecem na pasta de destino selecionada. Após atualizar para a versão 0.1.2, clique em **Recompilar** uma vez. A compilação recupera automaticamente o lock do save após um encerramento inesperado.
 
 ## Aviso de independência
 
