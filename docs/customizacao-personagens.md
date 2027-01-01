@@ -1,6 +1,6 @@
 # Customização local de cores de Mickey
 
-**Estado 0.1.2:** as quatro formas de Mickey aceitam edição por índice de
+**Estado 0.1.3:** as quatro formas de Mickey aceitam edição por índice de
 paleta; as de Donald continuam bloqueadas. A ordem é Base, Cavaleiro,
 Alpinista, Mágico. Todos os pixels opacos das quatro prévias paradas podem
 ser selecionados. A cor de um índice compartilhado pode mudar outras partes

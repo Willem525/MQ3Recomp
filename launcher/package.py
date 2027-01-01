@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from branding import make_branding
 from icon_assets import matching_icons
 
+asset_dir = Path(__file__).resolve().parent / "assets"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path, help="path to the resulting mq3r.exe")
 parser.add_argument("--go", default="go", help="path to the Go toolchain")
@@ -18,9 +19,9 @@ parser.add_argument("--rsrc", default="rsrc", help="path to the Windows resource
 parser.add_argument("--cmake-wheel", type=Path, required=True,
                     help="CMake 4.2.3 Windows x64 wheel from PyPI")
 parser.add_argument("--public-version", help="distribution version, for example 0.1.0-rc")
-parser.add_argument("--cover", type=Path, help="local JPEG cover for the launcher")
+parser.add_argument("--cover", type=Path, default=asset_dir / "cover.jpg", help="local JPEG cover for the launcher")
 parser.add_argument("--game-icon", type=Path, help="legacy BMP fallback when no launcher ICO is supplied")
-parser.add_argument("--launcher-icon", type=Path, help="local ICO used for both launcher and game icons")
+parser.add_argument("--launcher-icon", type=Path, default=asset_dir / "launcher.ico", help="local ICO used for both launcher and game icons")
 parser.add_argument("--console", action="store_true", help="keep a console for diagnosing startup")
 args = parser.parse_args()
 linker_flags = "-s -w" if args.console else "-H=windowsgui -s -w"
@@ -28,6 +29,8 @@ if args.public_version:
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-rc(?:\.[0-9]+)?)?", args.public_version):
         parser.error("use a version such as 0.1.0-rc or 0.1.0")
     linker_flags += f" -X main.launcherVersion={args.public_version}"
+    if not all((args.cover, args.launcher_icon)):
+        parser.error("distribution packages require --cover and --launcher-icon")
 if args.cmake_wheel.name != "cmake-4.2.3-py3-none-win_amd64.whl":
     parser.error("use cmake-4.2.3-py3-none-win_amd64.whl")
 root = Path(__file__).resolve().parents[1]
@@ -55,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="mq3r-package-") as temporary:
     with ZipFile(work / "Source.zip", "w", ZIP_DEFLATED) as archive:
         for name in ("CMakeLists.txt", "README.md", "README.en.md"):
             archive.write(root / name, name)
-        for folder in ("src", "include", "tests", "tools", "vendor", "launcher"):
+        for folder in ("src", "include", "tests", "tools", "vendor", "launcher", "docs"):
             for file in sorted((root / folder).rglob("*")):
                 if not file.is_file() or "__pycache__" in file.parts or file.name == "Launcher.ps1":
                     continue

@@ -6,8 +6,9 @@ Identificar, diretamente da ROM BMQE fornecida localmente pelo usuário, todos
 os quadros e sequências de animação de Mickey e Donald nas quatro formas. O
 resultado será um catálogo **privado**, gerado no computador do usuário, que
 permita pintar uma região na pose parada e associá-la às demais poses sem
-trocar globalmente a cor da paleta. ROM, tiles, imagens e assinaturas extraídas
-não entram no Git, no launcher distribuído nem nas releases.
+trocar globalmente a cor da paleta. ROM, tiles e assinaturas extraídas não
+entram no Git, no launcher distribuído nem nas releases. A pedido do usuário,
+somente as oito prévias de pose parada em `docs/images/` são publicadas no README.
 
 ## Evidência inicial
 

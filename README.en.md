@@ -2,9 +2,9 @@
 
 [Português](README.md) · **English**
 
-Launcher 0.1.2 for local recompilation of Magical Quest 3 on Windows x64.
+Launcher 0.1.3 for local recompilation of Magical Quest 3 on Windows x64.
 
-Download the `mq3r-v0.1.2.exe` installer from [Releases](https://github.com/Willem525/MQ3Recomp/releases). It includes the matching launcher, installs it to `%LocalAppData%\Programs\MQ3 Recomp` without administrator rights, and creates an **MQ3 Recomp** desktop shortcut. Open the launcher, check the requirements, and select a compatible US GBA ROM (BMQE) and an output folder. Click **Rebuild**, then **Play** when the build finishes.
+Download the `mq3r-v0.1.3.exe` installer from [Releases](https://github.com/Willem525/MQ3Recomp/releases). It includes the matching launcher, installs it to `%LocalAppData%\Programs\MQ3 Recomp` without administrator rights, and creates an **MQ3 Recomp** desktop shortcut. Open the launcher, check the requirements, and select a compatible US GBA ROM (BMQE) and an output folder. Click **Rebuild**, then **Play** when the build finishes.
 
 Building requires Visual Studio Build Tools with x64 MSVC and the Windows SDK. The launcher includes CMake and SDL3. Each player supplies their own ROM.
 
@@ -18,10 +18,10 @@ Click **Customize Characters** in the launcher. On first use, it builds a catalo
 
 | Character | Base | Knight | Climber | Magician |
 | --- | --- | --- | --- | --- |
-| **Mickey** | 🟦 Editable | 🟥 Editable | 🟩 Editable | 🟪 Editable |
-| **Donald** | ⬛ 🔒 Locked | ⬛ 🔒 Locked | ⬛ 🔒 Locked | ⬛ 🔒 Locked |
+| **Mickey** | ![Base Mickey](docs/images/mickey-base.png)<br>Editable | ![Knight Mickey](docs/images/mickey-knight.png)<br>Editable | ![Climber Mickey](docs/images/mickey-climber.png)<br>Editable | ![Magician Mickey](docs/images/mickey-magician.png)<br>Editable |
+| **Donald** | ![Locked base Donald](docs/images/donald-base-locked.png)<br>Locked | ![Locked knight Donald](docs/images/donald-knight-locked.png)<br>Locked | ![Locked climber Donald](docs/images/donald-climber-locked.png)<br>Locked | ![Locked magician Donald](docs/images/donald-magician-locked.png)<br>Locked |
 
-This table shows availability without adding game sprites to the repository. Character customization is at an early stage: parts sharing a palette index may change together, and some animation frames may retain their original color. Precise editing by sprite sector is planned for future versions. Donald customization follows next.
+The images show Mickey's idle poses and locked silhouettes of Donald's forms. Character customization is at an early stage: parts sharing a palette index may change together, and some animation frames may retain their original color. Precise editing by sprite sector is planned for future versions. Donald customization follows next.
 
 ## Roadmap
 
@@ -33,7 +33,7 @@ This table shows availability without adding game sprites to the repository. Cha
 
 On startup, the launcher checks public GitHub Releases and announces a newer version if one exists. Updating is optional. The **Update** button downloads the `mq3r-vVERSION.exe` installer over HTTPS, verifies its size and SHA-256 against the API metadata, closes the launcher, and applies the update directly. The desktop shortcut continues to point to the installed launcher. GitHub CLI, an account, and a token are not required.
 
-Version 0.1.1 also recognizes the 0.1.2 installer through its **Update** button. Your built game and save remain in the selected output folder. After updating to version 0.1.2, click **Rebuild** once. The build automatically recovers the save lock after an unexpected exit.
+Versions 0.1.1 and 0.1.2 recognize the 0.1.3 installer through their **Update** button. Your built game and save remain in the selected output folder. If you are updating from version 0.1.1, click **Rebuild** once. The build automatically recovers the save lock after an unexpected exit.
 
 ## Independence notice
 

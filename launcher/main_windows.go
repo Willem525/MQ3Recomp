@@ -22,7 +22,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var launcherVersion = "0.1.1"
+var launcherVersion = "0.1.3"
 
 //go:embed Source.zip
 var source []byte

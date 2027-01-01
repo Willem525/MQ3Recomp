@@ -2,9 +2,9 @@
 
 **Português** · [English](README.en.md)
 
-Launcher 0.1.2 para recompilação local de Magical Quest 3 no Windows x64.
+Launcher 0.1.3 para recompilação local de Magical Quest 3 no Windows x64.
 
-Baixe o instalador `mq3r-v0.1.2.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). Ele inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
+Baixe o instalador `mq3r-v0.1.3.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). Ele inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 
@@ -18,10 +18,10 @@ No launcher, clique em **Customizar Personagens**. Na primeira abertura, ele ger
 
 | Personagem | Base | Cavaleiro | Alpinista | Mágico |
 | --- | --- | --- | --- | --- |
-| **Mickey** | 🟦 Editável | 🟥 Editável | 🟩 Editável | 🟪 Editável |
-| **Donald** | ⬛ 🔒 Bloqueado | ⬛ 🔒 Bloqueado | ⬛ 🔒 Bloqueado | ⬛ 🔒 Bloqueado |
+| **Mickey** | ![Mickey Base](docs/images/mickey-base.png)<br>Editável | ![Mickey Cavaleiro](docs/images/mickey-knight.png)<br>Editável | ![Mickey Alpinista](docs/images/mickey-climber.png)<br>Editável | ![Mickey Mágico](docs/images/mickey-magician.png)<br>Editável |
+| **Donald** | ![Donald Base bloqueado](docs/images/donald-base-locked.png)<br>Bloqueado | ![Donald Cavaleiro bloqueado](docs/images/donald-knight-locked.png)<br>Bloqueado | ![Donald Alpinista bloqueado](docs/images/donald-climber-locked.png)<br>Bloqueado | ![Donald Mágico bloqueado](docs/images/donald-magician-locked.png)<br>Bloqueado |
 
-Este quadro mostra a disponibilidade das formas, sem incluir sprites do jogo no repositório. A customização está em fase inicial: as cores de partes que compartilham um índice de paleta podem mudar juntas, e alguma animação pode manter a cor original. A edição precisa por setores será desenvolvida nas próximas versões. Donald vem na sequência.
+As imagens mostram as poses paradas das formas de Mickey e as silhuetas bloqueadas de Donald. A customização está em fase inicial: as cores de partes que compartilham um índice de paleta podem mudar juntas, e alguma animação pode manter a cor original. A edição precisa por setores será desenvolvida nas próximas versões. Donald vem na sequência.
 
 ## Roadmap
 
@@ -33,7 +33,7 @@ Este quadro mostra a disponibilidade das formas, sem incluir sprites do jogo no 
 
 Ao abrir, o launcher consulta as Releases públicas do GitHub e avisa se houver versão superior. A atualização é opcional. O botão **Atualizar** baixa o instalador `mq3r-vVERSÃO.exe` por HTTPS, confere o tamanho e o SHA-256 informado pela API, fecha o launcher e aplica a atualização diretamente. O atalho continua apontando para o launcher instalado. Não exige GitHub CLI, conta ou token.
 
-A versão 0.1.1 também reconhece o instalador 0.1.2 pelo botão **Atualizar**. O jogo já recompilado e o save permanecem na pasta de destino selecionada. Após atualizar para a versão 0.1.2, clique em **Recompilar** uma vez. A compilação recupera automaticamente o lock do save após um encerramento inesperado.
+As versões 0.1.1 e 0.1.2 reconhecem o instalador 0.1.3 pelo botão **Atualizar**. O jogo já recompilado e o save permanecem na pasta de destino selecionada. Se estiver atualizando da versão 0.1.1, clique em **Recompilar** uma vez. A compilação recupera automaticamente o lock do save após um encerramento inesperado.
 
 ## Aviso de independência
 

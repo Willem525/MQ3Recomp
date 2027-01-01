@@ -102,13 +102,15 @@ func TestSelectUpdateRequiresMatchingAssetAndDigest(t *testing.T) {
 	}
 }
 
-func TestInstalled011FindsInstaller012(t *testing.T) {
+func TestInstalledVersionsFindInstaller013(t *testing.T) {
 	digest := "sha256:" + hex.EncodeToString(make([]byte, 32))
-	data := []byte(`[{"tag_name":"v0.1.2","assets":[{"name":"mq3r-v0.1.2.exe","digest":"` +
-		digest + `","size":63078400}]}]`)
-	release, asset, err := selectUpdate(data, "0.1.1")
-	if err != nil || release == nil || asset == nil || release.TagName != "v0.1.2" {
-		t.Fatalf("0.1.1 did not find installer: release=%+v asset=%+v err=%v", release, asset, err)
+	data := []byte(`[{"tag_name":"v0.1.3","assets":[{"name":"mq3r-v0.1.3.exe","digest":"` +
+		digest + `","size":123}]}]`)
+	for _, current := range []string{"0.1.1", "0.1.2"} {
+		release, asset, err := selectUpdate(data, current)
+		if err != nil || release == nil || asset == nil || release.TagName != "v0.1.3" {
+			t.Fatalf("%s did not find installer: release=%+v asset=%+v err=%v", current, release, asset, err)
+		}
 	}
 }
 
