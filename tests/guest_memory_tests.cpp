@@ -580,6 +580,29 @@ int main() {
     expect(effects.audio_samples()[2] == 0 && effects.audio_samples()[3] != 0,
            "disabling the wave leaves noise playing");
 
+    GuestMemory frame_phase;
+    frame_phase.write16(0x04000000u, 0x1040u); // Mode 0, OBJ, 1D tile mapping.
+    frame_phase.write16(0x05000202u, 0x001Fu);
+    frame_phase.write16(0x05000204u, 0x7C00u);
+    for (unsigned object = 0; object < 128u; ++object)
+        frame_phase.write16(0x07000000u + object * 8u, 0x0200u);
+    frame_phase.write16(0x07000000u, 0u);
+    for (unsigned offset = 0; offset < 32u; offset += 4u)
+        frame_phase.write32(0x06010000u + offset, 0x11111111u);
+    expect(frame_phase.lcd_frame_index() == 0u && frame_phase.render_frame()[0] == 0x001Fu,
+           "first visible frame uses the initial synthetic OBJ tile");
+    frame_phase.advance_lcd(197500u);
+    frame_phase.write16(0x07000004u, 1u); // OAM changes in VBlank before tile upload.
+    expect(frame_phase.lcd_frame_index() == 0u && frame_phase.render_frame()[0] == 0u,
+           "a mid-VBlank snapshot can temporarily combine new OAM with old OBJ VRAM");
+    frame_phase.advance_lcd(32500u);
+    for (unsigned offset = 0; offset < 32u; offset += 4u)
+        frame_phase.write32(0x06010020u + offset, 0x22222222u);
+    expect(frame_phase.lcd_frame_index() == 0u, "late VBlank OBJ upload is not a frame boundary");
+    frame_phase.advance_lcd(280896u - 230000u);
+    expect(frame_phase.lcd_frame_index() == 1u && frame_phase.render_frame()[0] == 0x7C00u,
+           "LCD frame boundary presents OAM and OBJ VRAM after both VBlank writes");
+
     GuestMemory bios_bus;
     std::vector<std::uint8_t> bios(0x4000u);
     bios[0xE4u] = 1u;

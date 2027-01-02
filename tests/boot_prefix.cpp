@@ -105,6 +105,7 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory,
     unsigned observed_writes = 0;
     std::optional<BootWindow> window;
     if (show_window && probe != InputProbe::StageWindow) window.emplace(true);
+    std::uint64_t presented_lcd_frame = memory.lcd_frame_index();
 #endif
     for (std::uint64_t step = 0; ; ++step) {
         if (table && step % operations_per_frame == 0u) {
@@ -121,9 +122,16 @@ bool trace_cartridge(cpu::GuestState& state, cpu::GuestMemory& memory,
         }
 #ifdef MQ3_SDL_WINDOW
         if (show_window && !window && step >= kStageCheckpoint &&
-            step % operations_per_frame == 0u) window.emplace(true);
+            step % operations_per_frame == 0u) {
+            window.emplace(true);
+            presented_lcd_frame = memory.lcd_frame_index();
+        }
         if (window) {
-            if (step % operations_per_frame == 0u) {
+            // Present after the LCD frame wraps. Sampling in VBlank can combine
+            // newly copied OAM with OBJ tiles that the game has not uploaded yet.
+            const auto lcd_frame = memory.lcd_frame_index();
+            if (lcd_frame != presented_lcd_frame) {
+                presented_lcd_frame = lcd_frame;
                 const auto now = SDL_GetTicksNS();
                 const auto guest_time = window->guest_time_before_wait(now);
                 if (next_frame_ns > now) SDL_DelayPrecise(next_frame_ns - now);

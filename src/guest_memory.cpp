@@ -829,8 +829,9 @@ void GuestMemory::advance_lcd(std::uint32_t cycles) noexcept {
     if (audio_cycles_ >= next_audio_event_) advance_audio();
     if ((io_[4] & 8u) && cycles >= cycles_until_vblank())
         io_[0x202] |= 1u;
-    if (cycles < kFrameCycles - lcd_cycle_) lcd_cycle_ += cycles;
-    else lcd_cycle_ = (lcd_cycle_ + cycles % kFrameCycles) % kFrameCycles;
+    const auto lcd_total = std::uint64_t(lcd_cycle_) + cycles;
+    lcd_frame_index_ += lcd_total / kFrameCycles;
+    lcd_cycle_ = static_cast<std::uint32_t>(lcd_total % kFrameCycles);
 }
 
 std::uint32_t GuestMemory::cycles_until_vblank() const noexcept {

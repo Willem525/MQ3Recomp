@@ -71,6 +71,7 @@ public:
         return (io_[0x208] & 1u) && ((io_[0x200] & io_[0x202]) || (io_[0x201] & io_[0x203] & 0x3Fu));
     }
     void advance_lcd(std::uint32_t cycles) noexcept;
+    std::uint64_t lcd_frame_index() const noexcept { return lcd_frame_index_; }
     static constexpr int kAudioRate = 32768;
     std::span<const std::int16_t> audio_samples() const noexcept {
         return {audio_samples_.data(), audio_size_};
@@ -180,6 +181,7 @@ private:
     static constexpr unsigned kFrameCycles = 1232u * 228u;
     std::uint32_t cycles_until_vblank() const noexcept;
     std::uint32_t lcd_cycle_{};
+    std::uint64_t lcd_frame_index_{};
     void record_display_change(std::uint16_t before) noexcept;
     std::uint32_t bios_word(unsigned offset) const noexcept;
     std::vector<std::uint8_t> bios_;
