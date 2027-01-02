@@ -32,7 +32,7 @@ var desktopIcon []byte
 //go:embed cover.jpg
 var cover []byte
 
-var installerVersion = "0.1.3"
+var installerVersion = "0.1.4"
 var launcherSHA256 string // Set by package.py from the matching launcher asset.
 
 const launcherName = "MQ3 Recomp.exe"

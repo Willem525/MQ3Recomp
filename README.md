@@ -2,13 +2,15 @@
 
 **Português** · [English](README.en.md)
 
-Launcher 0.1.3 para recompilação local de Magical Quest 3 no Windows x64.
+Launcher 0.1.4 para recompilação local de Magical Quest 3 no Windows x64.
 
-Baixe o instalador `mq3r-v0.1.3.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). Ele inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
+Baixe o instalador `mq3r-v0.1.4.exe` em [Releases](https://github.com/Willem525/MQ3Recomp/releases). Ele inclui o launcher correspondente, instala em `%LocalAppData%\Programs\MQ3 Recomp` sem exigir administrador e cria o atalho **MQ3 Recomp** na área de trabalho. Abra o launcher, verifique os requisitos e selecione a ROM americana compatível (BMQE) e a pasta de destino. Clique em **Recompilar** e, ao concluir, em **Jogar**.
 
 A compilação requer Visual Studio Build Tools com MSVC x64 e Windows SDK. O launcher inclui CMake e SDL3. Cada jogador fornece sua própria ROM.
 
 Em **Vídeo**, escolha o tamanho da janela, o antialiasing (**Nenhum**, **2x** ou **4x**) e o renderizador. As opções de antialiasing usam um filtro de bordas para arte em pixels.
+
+A versão 0.1.4 corrige uma falha gráfica antiga que podia mostrar Mickey com partes do sprite desencontradas por um quadro. O runtime agora apresenta cada imagem na virada do quadro LCD, após as cópias de atributos e tiles feitas durante o VBlank.
 
 Durante o jogo, pressione **ESC** para abrir o menu de pausa. Nele você pode continuar, ajustar o volume, reiniciar o jogo ou sair para a área de trabalho. Reiniciar e sair exigem confirmação.
 
@@ -33,7 +35,7 @@ As imagens mostram as poses paradas das formas de Mickey e as silhuetas bloquead
 
 Ao abrir, o launcher consulta as Releases públicas do GitHub e avisa se houver versão superior. A atualização é opcional. O botão **Atualizar** baixa o instalador `mq3r-vVERSÃO.exe` por HTTPS, confere o tamanho e o SHA-256 informado pela API, fecha o launcher e aplica a atualização diretamente. O atalho continua apontando para o launcher instalado. Não exige GitHub CLI, conta ou token.
 
-As versões 0.1.1 e 0.1.2 reconhecem o instalador 0.1.3 pelo botão **Atualizar**. O jogo já recompilado e o save permanecem na pasta de destino selecionada. Se estiver atualizando da versão 0.1.1, clique em **Recompilar** uma vez. A compilação recupera automaticamente o lock do save após um encerramento inesperado.
+O botão **Atualizar** das versões anteriores compatíveis encontra o instalador 0.1.4. O save permanece na pasta de destino selecionada. Após atualizar, clique em **Recompilar** uma vez para instalar o runtime corrigido (0.78.44). A compilação recupera automaticamente o lock do save após um encerramento inesperado.
 
 ## Aviso de independência
 
